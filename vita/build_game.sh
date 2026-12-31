@@ -70,7 +70,11 @@ if [ -n "$mod_dir" ]; then
     modded="$rom/$(basename "${dump%.*}")-single-screen.${dump##*.}"
     echo "== Applying $(basename "$patch") to a copy in $rom"
     xdelta3 -d -f -s "$dump" "$patch" "$modded"
-    [ "$(stat -c %s "$dump")" = "$(stat -c %s "$modded")" ] || { echo "the patched copy has another size: it is not a copy the console can read" >&2; exit 1; }
+    # the console reads the size the cartridge header declares (NCSD, 0x104, in 0x200-byte units), not the size of the original
+    [ "$(dd if="$modded" bs=1 skip=256 count=4 2>/dev/null)" = "NCSD" ] || { echo "the patched copy has no NCSD header: it is not a 3DS image" >&2; exit 1; }
+    declared=$(( $(od -An -t u4 -j 260 -N 4 "$modded" | tr -d ' ') * 512 ))
+    actual=$(stat -c %s "$modded")
+    [ "$declared" = "$actual" ] || { echo "the patched copy is $actual bytes but its header declares $declared: it is not a copy the console can read" >&2; exit 1; }
     dump=$modded
 fi
 

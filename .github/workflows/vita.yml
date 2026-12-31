@@ -111,6 +111,11 @@ jobs:
           else
             curl -fL --retry 3 -o "$RUNNER_TEMP/mod.zip" "$MOD_URL"
           fi
+          if ! unzip -tq "$RUNNER_TEMP/mod.zip" >/dev/null 2>&1; then
+            echo "YW1_SINGLE_SCREEN_URL no apunta a un .zip válido: $(stat -c %s "$RUNNER_TEMP/mod.zip") bytes, cabecera: $(head -c 4 "$RUNNER_TEMP/mod.zip" | od -An -c)" >&2
+            echo "Tiene que ser un .zip con la carpeta '2 - Delta Patch' del mod (no un .7z, un .rar, una ROM ni un archivo cortado). Revisa el enlace de Drive y vuelve a subir el zip." >&2
+            exit 1
+          fi
           unzip -q -o "$RUNNER_TEMP/mod.zip" -d "$RUNNER_TEMP/mod"
           # the folder that holds the xdelta files, wherever the zip put it
           patch_dir=$(find "$RUNNER_TEMP/mod" -name 'Yo-kai Watch*.xdelta' -printf '%h\n' | head -1)
