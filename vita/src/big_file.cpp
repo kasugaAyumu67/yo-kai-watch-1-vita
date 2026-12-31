@@ -68,6 +68,7 @@ struct Job {
     int64_t number;
 };
 constexpr size_t JOBS = 8; // more than that, the newest are the ones to keep
+constexpr int64_t PREFETCH = 3; // blocks read ahead of a miss: 192 KB
 std::mutex pf_lock;
 std::condition_variable pf_cv;
 std::deque<Job> pf_jobs;
@@ -195,8 +196,9 @@ int BigFileBuf::read_at(char *out, int n, int64_t at) {
                 cache.forget(i);
                 break;
             }
-            // the blocks after it, read by the prefetch thread while the game uses this one
-            if ((number + 1) * Cache::BLOCK < size_) schedule(this, number + 1);
+            // the blocks after it, read by the prefetch thread while the game uses this one: a sequential read (a level, a picture) then
+            // finds them waiting instead of waiting for the card itself
+            for (int64_t ahead = 1; ahead <= PREFETCH && (number + ahead) * Cache::BLOCK < size_; ahead++) schedule(this, number + ahead);
         } else big_file_kept += std::min(n - done, cache.blocks[size_t(i)].size - within);
         const int k = std::min(n - done, cache.blocks[size_t(i)].size - within);
         if (k <= 0) break;
