@@ -464,8 +464,17 @@ Input input() {
         LOG("input: buttons %08x, touch %d at %d,%d", pad.buttons, touch.reportNum, touch.reportNum ? touch.report[0].x : -1, touch.reportNum ? touch.report[0].y : -1);
         last_pad = pad.buttons, last_touch = touch_now, logged++;
     }
+    // The finger is followed by its report ID, as azahar does: the panel's reports are not kept in an order, so a second finger can
+    // move the first one's report to the top and the touch would jump to it. The first finger that came down stays the touch
+    // until it lifts; then the first report there is.
+    static int finger_id = -1;
+    int pick = -1;
+    for (uint32_t i = 0; i < touch.reportNum && i < SCE_TOUCH_MAX_REPORT; i++)
+        if (touch.report[i].id == finger_id) pick = int(i);
+    if (pick < 0 && touch.reportNum > 0) pick = 0, finger_id = touch.report[0].id;
+    if (pick < 0) finger_id = -1;
     layout::Finger finger;
-    if (touch.reportNum > 0) finger = {true, touch.report[0].x / 2.0f, touch.report[0].y / 2.0f}; // the panel reports 1920x1088
+    if (pick >= 0) finger = {true, touch.report[pick].x / 2.0f, touch.report[pick].y / 2.0f}; // the panel reports 1920x1088
     std::lock_guard lk(director_lock);
     if (language_menu.act(&in, &finger.down, finger.x, finger.y, on_title())) change_language(language_menu.taken());
     // only what acts on what is shown
@@ -581,6 +590,9 @@ void init() {
             // the measured default with the mod: the top screen at 720 by 408 and not left to the governor (it climbed to 960 by 544 and
             // the game fell to 18 frames a second); config.txt detail= still wins, as it is read below
             if (mod && lines.find("detail=") == std::string::npos) pica::gpu::set_detail(0, 2), detail_fixed = true, LOG("layout: the single-screen mod: top screen at detail 2 (720 by 408)");
+            // azahar keeps the Vita's CPU at its clock all the time; the governor's menus at a quarter of it made the menus slow to answer
+            // a touch. clocks=auto gives the governor back
+            if (mod && lines.find("clocks=auto") == std::string::npos) perf_vita::keep_clocks(), LOG("layout: the single-screen mod: the clocks kept whole (clocks=auto gives them back)");
             if (mod && lines.find("bottom=off") != std::string::npos) pica::gpu::set_skip_bottom(true), LOG("layout: bottom=off: the bottom screen is not drawn");
         }
         if (lines.find("clocks=full") != std::string::npos) perf_vita::keep_clocks();
