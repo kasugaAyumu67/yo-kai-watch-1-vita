@@ -72,7 +72,7 @@ jobs:
           if [[ "$YW1_DUMP_URL" == *drive.google.com* ]]; then
             python3 -m venv "$RUNNER_TEMP/venv"
             "$RUNNER_TEMP/venv/bin/pip" install --quiet gdown
-            "$RUNNER_TEMP/venv/bin/gdown" --fuzzy "$YW1_DUMP_URL" -O "$RUNNER_TEMP/dump.3ds"
+            "$RUNNER_TEMP/venv/bin/gdown" "$YW1_DUMP_URL" -O "$RUNNER_TEMP/dump.3ds"
           else
             curl -fL --retry 3 -o "$RUNNER_TEMP/dump.3ds" "$YW1_DUMP_URL"
           fi
