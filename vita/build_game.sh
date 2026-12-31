@@ -20,14 +20,20 @@ image=${VITASDK_IMAGE:-vitasdk/vitasdk:latest}
 dump=$(cd "$(dirname "$dump")" && pwd)/$(basename "$dump")
 mkdir -p "$work"
 work=$(cd "$work" && pwd)
+# compiled objects, by content: a second build of the same dump reuses them (a cache in CI)
+ccache=${CCACHE_DIR:-"$work/ccache"}
+mkdir -p "$ccache"
+ccache=$(cd "$ccache" && pwd)
+export CCACHE_DIR="$ccache" CCACHE_MAXSIZE=${CCACHE_MAXSIZE:-3G}
 
 # run a command where the Vita's toolchain is: here, or in the VitaSDK image
 vita_run() {
     if [ -n "${VITASDK:-}" ]; then
         "$@"
     else
-        docker run --rm -v "$repo:$repo" -v "$work:$work" -w "$work" -e HOME="$work" "$image" bash -c \
-            'command -v ninja >/dev/null || { apt-get update -qq && apt-get install -y -qq ninja-build >/dev/null; }; exec "$@"' _ "$@"
+        docker run --rm -v "$repo:$repo" -v "$work:$work" -w "$work" -e HOME="$work" \
+            -e CCACHE_DIR="$ccache" -e CCACHE_MAXSIZE="$CCACHE_MAXSIZE" "$image" bash -c \
+            'command -v ninja >/dev/null && command -v ccache >/dev/null || { apt-get update -qq && apt-get install -y -qq ninja-build ccache >/dev/null; }; exec "$@"' _ "$@"
     fi
 }
 
@@ -62,7 +68,8 @@ echo "== Configuring"
 build="$work/build-$game"
 rm -rf "$build"
 vita_run cmake -S "$repo/vita" -B "$build" -G Ninja \
-    -DGAME="$game" -DGAME_PROGRAMS="0x$id" -DGENERATED_DIR="$generated"
+    -DGAME="$game" -DGAME_PROGRAMS="0x$id" -DGENERATED_DIR="$generated" \
+    -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
 echo "== Compiling for the Vita"
 vita_run ninja -C "$build" -j "$(nproc)"

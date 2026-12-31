@@ -83,8 +83,24 @@ jobs:
           fi
           ls -l "$RUNNER_TEMP/dump.3ds"
 
+      # the compiled C is the slow part (about 20 minutes): its objects are kept between runs, and a
+      # run with the same dump, or the same code, reuses them. Private to this repository
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/clockwork-build/ccache
+          key: ccache-yw1-${{ github.run_id }}
+          restore-keys: ccache-yw1-
+
       - name: Make the code of the version
         run: vita/build_game.sh "$RUNNER_TEMP/dump.3ds" "$RUNNER_TEMP/clockwork-build"
+
+      - name: Save the compiler cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/clockwork-build/ccache
+          key: ccache-yw1-${{ github.run_id }}
 
       - name: Keep the code (one day, for those with access to this repository)
         uses: actions/upload-artifact@v4
