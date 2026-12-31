@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <istream>
 #include <memory>
+#include <mutex>
 #include <streambuf>
 #include <string>
 #include <vector>
@@ -25,6 +26,8 @@ public:
     explicit BigFileBuf(const char *path);
     ~BigFileBuf() override;
     bool is_open() const { return !parts_.empty(); }
+    // called by the prefetch thread: reads one block ahead of the game, not holding the cache's lock while the card is read
+    void prefetch_block(int64_t number);
 
 protected:
     int_type underflow() override;
@@ -49,6 +52,7 @@ private:
     int64_t size_ = 0;
     int64_t next_ = 0; // file offset just past the buffered bytes
     std::unique_ptr<char[]> buffer_;
+    std::mutex io_; // the parts' handles and the card: one reader at a time
 };
 
 class BigFile : public std::istream {

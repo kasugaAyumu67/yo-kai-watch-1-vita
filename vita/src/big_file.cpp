@@ -2,13 +2,17 @@
 
 #include <algorithm>
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
+#include <deque>
 #include <mutex>
+#include <thread>
 #include <unordered_map>
 
 #include <psp2/io/fcntl.h>
 #include <psp2/kernel/sysmem.h>
+#include <psp2/kernel/threadmgr.h>
 
 std::atomic<int64_t> big_file_bytes{0}, big_file_us{0}, big_file_kept{0};
 
@@ -57,6 +61,42 @@ struct Cache {
     void forget(int i) { where.erase(blocks[size_t(i)].key), blocks[size_t(i)] = {}; }
 };
 Cache cache;
+
+// Blocks the game is likely to want next, read by one thread of their own (see read_at)
+struct Job {
+    BigFileBuf *owner;
+    int64_t number;
+};
+constexpr size_t JOBS = 8; // more than that, the newest are the ones to keep
+std::mutex pf_lock;
+std::condition_variable pf_cv;
+std::deque<Job> pf_jobs;
+BigFileBuf *pf_busy = nullptr; // the file whose block the thread is reading now
+
+void prefetch_loop() {
+    sceKernelChangeThreadPriority(sceKernelGetThreadId(), 165);
+    std::unique_lock lk(pf_lock);
+    for (;;) {
+        pf_cv.wait(lk, [] { return !pf_jobs.empty(); });
+        const Job job = pf_jobs.front();
+        pf_jobs.pop_front();
+        pf_busy = job.owner;
+        lk.unlock();
+        job.owner->prefetch_block(job.number);
+        lk.lock();
+        pf_busy = nullptr;
+        pf_cv.notify_all();
+    }
+}
+
+void schedule(BigFileBuf *owner, int64_t number) {
+    static std::once_flag started;
+    std::call_once(started, [] { std::thread(prefetch_loop).detach(); });
+    std::lock_guard lk(pf_lock);
+    if (pf_jobs.size() >= JOBS) pf_jobs.pop_front();
+    pf_jobs.push_back({owner, number});
+    pf_cv.notify_all();
+}
 } // namespace
 
 BigFileBuf::BigFileBuf(const char *path) : buffer_(new char[BUFFER]) {
@@ -86,6 +126,12 @@ BigFileBuf::BigFileBuf(const char *path) : buffer_(new char[BUFFER]) {
 }
 
 BigFileBuf::~BigFileBuf() {
+    {
+        // the prefetch thread must not be reading these handles any more
+        std::unique_lock lk(pf_lock);
+        for (auto it = pf_jobs.begin(); it != pf_jobs.end();) it = it->owner == this ? pf_jobs.erase(it) : it + 1;
+        pf_cv.wait(lk, [this] { return pf_busy != this; });
+    }
     for (int fd : fds_)
         if (fd >= 0) sceIoClose(fd);
 }
@@ -105,9 +151,33 @@ int BigFileBuf::part_fd(size_t part) {
     return fd;
 }
 
+void BigFileBuf::prefetch_block(int64_t number) {
+    if (number < 0 || number * Cache::BLOCK >= size_) return;
+    const uint64_t key = uint64_t(name_) << 32 | uint32_t(number);
+    {
+        std::lock_guard lk(cache.lock);
+        if (!cache.there() || cache.find(key) >= 0) return;
+    }
+    static std::vector<char> staging(Cache::BLOCK); // only the prefetch thread uses it
+    int got = 0;
+    {
+        std::lock_guard io(io_);
+        got = read_card(staging.data(), Cache::BLOCK, number * Cache::BLOCK);
+    }
+    if (got <= 0) return;
+    std::lock_guard lk(cache.lock);
+    if (cache.find(key) >= 0) return; // the game has read it meanwhile
+    const int i = cache.take(key);
+    std::memcpy(cache.at(i), staging.data(), size_t(got));
+    cache.blocks[size_t(i)].size = got;
+}
+
 int BigFileBuf::read_at(char *out, int n, int64_t at) {
     std::lock_guard lk(cache.lock);
-    if (!cache.there()) return read_card(out, n, at);
+    if (!cache.there()) {
+        std::lock_guard io(io_);
+        return read_card(out, n, at);
+    }
     int done = 0;
     while (done < n && at < size_) {
         const int64_t number = at / Cache::BLOCK;
@@ -117,11 +187,16 @@ int BigFileBuf::read_at(char *out, int n, int64_t at) {
         if (i < 0) {
             i = cache.take(key);
             Cache::Block &b = cache.blocks[size_t(i)];
-            b.size = read_card(cache.at(i), Cache::BLOCK, number * Cache::BLOCK);
+            {
+                std::lock_guard io(io_);
+                b.size = read_card(cache.at(i), Cache::BLOCK, number * Cache::BLOCK);
+            }
             if (b.size <= within) {
                 cache.forget(i);
                 break;
             }
+            // the blocks after it, read by the prefetch thread while the game uses this one
+            if ((number + 1) * Cache::BLOCK < size_) schedule(this, number + 1);
         } else big_file_kept += std::min(n - done, cache.blocks[size_t(i)].size - within);
         const int k = std::min(n - done, cache.blocks[size_t(i)].size - within);
         if (k <= 0) break;
