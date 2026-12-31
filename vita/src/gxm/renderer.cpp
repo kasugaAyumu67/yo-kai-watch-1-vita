@@ -909,7 +909,7 @@ int prepare() {
     if (float e = cur.by - std::fabs(cur.ay); e > cur.bottom + 1e-5f) cur.bottom = e;
     if (float e = cur.by + std::fabs(cur.ay); e < cur.top - 1e-5f) cur.top = e;
     cur.cull = regs[CULL_MODE] & 3;
-    cur.skip = !(cur.left < cur.right && cur.bottom < cur.top) || (skip_bottom && cur.surface && cur.surface->width == 240 && cur.surface->height == 320);
+    cur.skip = !(cur.left < cur.right && cur.bottom < cur.top);
     return -1;
 }
 
@@ -1332,6 +1332,8 @@ void end_draw() {
         plan = plan_for(x0, y0, x1, y1, uint32_t(vertices.size()), 0, look);
         for (auto &v : vertices) v.position[1] += plan.dx / wide * v.position[3], v.position[0] = v.position[0] * plan.high + raised(plan) * v.position[3];
     } else plan.skip = left_out();
+    // the observer has counted this draw above (the scene is told by it); only the GPU's work is left out, for the bottom screen with the single-screen mod
+    if (skip_bottom && cur.surface && cur.surface->width == 240 && cur.surface->height == 320) plan.skip = true;
     if (plan.clear && plan.first) clear_area(plan.area);
     if (!plan.skip) {
         open_scene();
