@@ -474,6 +474,14 @@ Input input() {
         std::lock_guard frame(frame_lock);
         fresh = true, frame_ready.notify_one();
     }
+    // why a finger does or does not reach the game: one line when a finger comes down (at most 300)
+    static bool was_down = false;
+    static int touch_logged = 0;
+    if (finger.down && !was_down && touch_logged < 300) {
+        touch_logged++;
+        LOG("touch: down at %.0f,%.0f; scene %s, overlay %d, shown %s; game gets touching=%d at %u,%u", finger.x, finger.y, layout::SCENE_NAMES[director.scene()], int(director.overlay()), layout::SCREEN_NAMES[director.shown()], in.touching ? 1 : 0, unsigned(in.touch_x), unsigned(in.touch_y));
+    }
+    was_down = finger.down;
     if (director.opens(in)) tracker.expect();
     static Presses presses;
     presses.keep(in, pica::pictures(), seconds());
