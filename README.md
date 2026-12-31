@@ -61,6 +61,30 @@ Yo-kai Watch 1 no se ha comprobado.
 El journal de la consola está en `ux0:data/ykw1/log.txt` y muestra `real frames/s (30 at most)`. Hay que anotar
 esa cifra en la calle, en un combate y en un menú, y compararla con el objetivo de 30.
 
+## Mod de pantalla única (GameBanana 766609)
+
+El mod *Yo-kai Watch - Single Screen* pone todo el juego en una pantalla 16:9. Trabaja sobre la ROM, así que el port
+lo usa **haciendo el código desde la ROM ya modificada** (el código del mod entra en el `.suprx`) y el resto de
+archivos se leen de esa copia en la consola. Solo funciona con la versión USA y la EUR, sin actualización instalada.
+
+En el PC, con tu copia original (la misma que usarías sin mod) y la carpeta *2 - Delta Patch* del mod:
+
+    vita/build_game.sh <tu_copia.3ds> [carpeta de trabajo] --single-screen "<carpeta 2 - Delta Patch del mod>"
+
+El script comprueba el SHA-1 de la copia (si no es la original, se para), aplica el xdelta con `xdelta3` (hay que
+tenerlo instalado) a una copia nueva en `rom/`, hace el código desde esa copia y escribe `rom/mod.txt`. A la consola
+van la copia modificada (la que indica el script), el `.suprx` y `mod.txt`, en `ux0:data/ykw1/rom/`. La copia original
+no se toca.
+
+En la Vita, con `mod.txt`, todo se dibuja en la pantalla superior y el tacto de la inferior se reparte por toda la
+pantalla, estirada, como hace Azahar con el mod: el punto de la Vita se pasa a los 320x240 de la pantalla táctil de la
+DS con la misma escala en los dos ejes (`vita/src/layout.cpp`, `Director::act`). SELECT no cambia de pantalla. Para
+jugar sin el mod con la misma copia, `mod=off` en `config.txt`.
+
+Estado: el mapeo del tacto y el modo se comprueban en `vita/tests/layout_test.cpp` (en PC). **No probado en la Vita ni
+con la ROM**: hay que comprobar el tacto y que las escenas se clasifican igual (las texturas de Yo-kai Watch 2 siguen
+sin cambiar, ver abajo).
+
 ## Pantalla única
 
 Ver `docs/reference/pantalla-unica.md`: qué se cambió (la pantalla inferior entera ya no deja bandas negras a los lados), qué falta (identificar las texturas de Yo-kai Watch 1: sin el volcado no se puede), y las referencias usadas (Azahar, DekUI, msr2ds, la versión de Switch).

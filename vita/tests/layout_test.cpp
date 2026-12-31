@@ -656,6 +656,29 @@ int main() {
         w = {};
         check(w.wait(menu, dark, plain, &one, &above[1], 9) && !w.wait(menu, dark, plain, &one, &above[1], 9.5), "nor is a menu waited for in vain");
     }
+    // The single-screen mod: one screen (the top) for everything, and the whole display is the bottom screen's touch area, stretched:
+    // the Vita's pixel maps to the 3DS's 320x240 by the same scale on both axes of the display (Azahar's inverse for a stretched bottom)
+    {
+        Director d;
+        d.set_single_mod(true);
+        check(d.single_mod() && d.shown() == TOP, "the mod: the top screen only");
+        check(view_of(TOP).place.w == WIDTH, "the mod: the top screen all over (no change)");
+        for (int i = 0; i < 4; i++) select(d);
+        check(d.shown() == TOP, "the mod: SELECT does not change the screen");
+        for (double t = 0; t < 2; t += 1.0 / 60) d.follow(scene(40, 38, 13, 2), now + t);
+        now += 2;
+        check(d.shown() == TOP && d.view().screen == TOP, "the mod: still the top, in exploring");
+        Touch a = touch(d, {true, 0, 0}), b = touch(d, {true, 959, 543}), c = touch(d, {true, 480, 272});
+        check(a.down && a.x == 0 && a.y == 0, "the mod: the corner's first pixel is the 3DS's first");
+        check(b.down && b.x == 319 && b.y == 239, "the mod: the far corner is the 3DS's last pixel");
+        check(c.down && std::abs(c.x - 160) <= 1 && std::abs(c.y - 120) <= 1, "the mod: the middle is the middle");
+        check(touch(d, {true, 100, 500}).x == 33 && touch(d, {true, 900, 40}).y == 17, "the mod: the same scale on both axes, not the 4:3 place's");
+        check(!touch(d, {false, 0, 0}).down, "the mod: no finger, no touch");
+        for (int i = 0; i < 3; i++) buttons(d, 0);
+        Director e;
+        e.set_single_mod(true);
+        check(e.shown() == TOP && buttons(e, BTN_A) == BTN_A, "the mod: the buttons act on the one screen in every scene");
+    }
     std::printf("layout: %d wrong\n", failures);
     return failures != 0;
 }

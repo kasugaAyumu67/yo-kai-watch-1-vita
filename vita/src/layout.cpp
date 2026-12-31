@@ -149,7 +149,7 @@ View Director::view() const {
 }
 
 // (what a battle brought goes on with CIRCLE, and OK is what the bottom screen has for it)
-bool Director::all_act() const { return shown() == ACTS_ON[scene_] || scene_ == QUESTION || scene_ == RESULT || overlay() == hud::ASKING || (scene_ == BATTLE && (overlay() != hud::NONE || (hud_ && battle_ == TASK && home_[BATTLE] == TOP))); }
+bool Director::all_act() const { return mod_ || shown() == ACTS_ON[scene_] || scene_ == QUESTION || scene_ == RESULT || overlay() == hud::ASKING || (scene_ == BATTLE && (overlay() != hud::NONE || (hud_ && battle_ == TASK && home_[BATTLE] == TOP))); }
 
 bool Director::opens(const frontend::Input &game) const { return scene_ == FIELD && !talking_ && !asked() && ((game.buttons & (frontend::BTN_X | frontend::BTN_START)) || game.touching); }
 
@@ -162,6 +162,7 @@ void Director::pick(int by) {
 void Director::give(int order, double now) { given_ = order == hud::TARGET || order == hud::ZERO ? -1 : now; }
 
 void Director::flip() {
+    if (mod_) return; // one screen only
     chosen_[scene_] = uint8_t(!shown() + 1);
     finger_ = finger_ == FREE ? FREE : IGNORED;
 }
@@ -212,8 +213,9 @@ bool Director::act(frontend::Input *in, Finger f, double now) {
     else if (finger_ == LENS_FINGER && !lens) finger_ = IGNORED;
     else if (finger_ == FREE) { // what is it on?
         finger_ = IGNORED;
-        const Rect whole = view_of(BOTTOM).place;
-        if (shown() == BOTTOM && overlay() == hud::NONE) {
+        // the bottom screen's place: its own, or with the single-screen mod, the whole display (its picture is stretched there)
+        const Rect whole = mod_ ? whole_display() : view_of(BOTTOM).place;
+        if ((shown() == BOTTOM || mod_) && overlay() == hud::NONE) {
             if (whole.holds(f.x, f.y)) finger_ = GAME, spot_ = {{whole.x, whole.y, whole.w, whole.h}, {0, 0, 320, 240}};
         } else if (overlay() != hud::NONE) {
             hud::arrange(overlay(), sight_, player_, &places_);

@@ -547,6 +547,18 @@ void init() {
     {
         const std::string lines = home::wishes(); // the player's own, if any
         director.choose(lines);
+        // the single-screen mod: rom/mod.txt says the code was made from a copy that has it (vita/build_game.sh writes that); mod=off in config.txt
+        // plays the copy as it is
+        {
+            bool mod = false;
+            if (std::ifstream in(home::place("rom/mod.txt")); in) {
+                std::string word;
+                std::getline(in, word);
+                mod = word.find("single-screen") != std::string::npos;
+            }
+            if (lines.find("mod=off") != std::string::npos) mod = false;
+            if (mod) director.set_single_mod(true), LOG("layout: the single-screen mod: one screen, the bottom screen's touches over all of it");
+        }
         if (lines.find("clocks=full") != std::string::npos) perf_vita::keep_clocks();
         if (lines.find("log=full") != std::string::npos) perf_vita::report_every = 10;
         if (auto at = lines.find("detail="); at != std::string::npos && lines[at + 7] >= '0' && lines[at + 7] <= '9') pica::gpu::set_detail(0, lines[at + 7] - '0'), detail_fixed = true;

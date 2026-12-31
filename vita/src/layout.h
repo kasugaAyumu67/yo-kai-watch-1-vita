@@ -116,7 +116,12 @@ public:
     bool opens(const frontend::Input &game) const;
 
     Scene scene() const { return scene_; }
-    Screen shown() const { return chosen_[scene_] ? Screen(chosen_[scene_] - 1) : home(); }
+    Screen shown() const { return mod_ ? TOP : chosen_[scene_] ? Screen(chosen_[scene_] - 1) : home(); }
+    // The single-screen mod (ROM-patched, see vita/build_game.sh): the game draws both screens' content on the top one, and its
+    // bottom screen is the whole console's, stretched (Azahar's layout for it). Then SELECT does nothing, and the bottom screen's
+    // touches go anywhere on the display, to the same 320x240 the game has them in.
+    void set_single_mod(bool on) { mod_ = on; }
+    bool single_mod() const { return mod_; }
     hud::Overlay overlay() const;
     View view() const;
     double waited() const { return waited_; } // how long what a battle has below had been there before it was shown, the last time: for the log
@@ -130,7 +135,7 @@ private:
     void flip();
     Screen home_[SCENES]; // what each scene starts with
     uint8_t chosen_[SCENES] = {}; // by the player: a screen and 1, or 0
-    bool hud_ = true, seen_once_ = false;
+    bool hud_ = true, seen_once_ = false, mod_ = false;
     hud::Sight sight_;
     enum { TASK, ORDERS, AIMING, TOUCHING } battle_ = TASK, battle_next_ = TASK; // what a battle's bottom screen has, for long enough: something else
     bool results_ = false; // than its orders or an aim takes it whole. What it brought

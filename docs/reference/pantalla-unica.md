@@ -38,3 +38,16 @@ Hasta entonces, las escenas se clasifican sólo por el número de dibujos, y el 
 
 Los ports de Yo-kai Watch 2 y 3 que se citan en `docs/reference/yw2-port-notes.md` (modo de pantalla única de la 3 en PC)
 son la referencia de los signos que se reubican en los bordes.
+
+## Mod de pantalla única (GameBanana 766609)
+
+El mod se aplica con `vita/build_game.sh --single-screen <carpeta del xdelta>` (ver README). Trae la ROM modificada
+con su código, así que el código de la consola ya lo tiene.
+
+Tacto: Azahar pone las dos pantallas del mod estiradas al mismo tamaño, y el dedo se pasa con la inversa de la
+transformación de la inferior (`src/citra_vita/emu_window_vita.cpp`, `touch_from_display`). En el port, con el mod, la
+inferior ocupa los 960x544 de la Vita (`whole_display()`), y el dedo se pasa a 320x240 con esa misma escala (lo que ya
+hacía `Director::act` para la inferior). Sin el mod no cambia nada.
+
+Lo que no sabemos sin la consola: qué dibuja la inferior del mod (si algo) y si las escenas de Yo-kai Watch 1 se
+clasifican bien con el mod (las texturas de referencia siguen siendo las de Yo-kai Watch 2).

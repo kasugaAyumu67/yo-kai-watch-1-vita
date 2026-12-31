@@ -9,10 +9,27 @@
 # The recompiler (tools/recomp, tools/ctrx) is built with cargo on this machine. The Vita's
 # compiler is taken from $VITASDK if it is set; otherwise the vitasdk/vitasdk image is run with
 # docker, with this repository mounted at the same path.
+#
+# --single-screen <folder>: the Single Screen mod (GameBanana 766609). <folder> holds its
+# "Yo-kai Watch USA.xdelta" and "Yo-kai Watch EUR.xdelta" (the mod's "2 - Delta Patch" folder). The
+# copy is checked first: only an unmodified American or European copy has the mod applied, with
+# xdelta3, to a new copy in rom/. The code is made from that copy, so the mod's code changes are
+# in it, and rom/mod.txt tells the console to show one screen. The mod's copy is the one to put on
+# the console beside the .suprx; the original is not changed.
 set -euo pipefail
 
-dump=${1:?usage: build_game.sh <dump.3ds> [work folder]}
-work=${2:-"$HOME/clockwork-build"}
+dump=""
+work=""
+mod_dir=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --single-screen) mod_dir=${2:?--single-screen needs the folder with the mod xdelta files}; shift 2 ;;
+        -*) echo "unknown option $1" >&2; exit 2 ;;
+        *) if [ -z "$dump" ]; then dump=$1; elif [ -z "$work" ]; then work=$1; else echo "too many arguments" >&2; exit 2; fi; shift ;;
+    esac
+done
+dump=${dump:?usage: build_game.sh <dump.3ds> [work folder] [--single-screen <folder with the mod xdelta files>]}
+work=${work:-"$HOME/clockwork-build"}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/.." && pwd)
 image=${VITASDK_IMAGE:-vitasdk/vitasdk:latest}
@@ -25,6 +42,8 @@ ccache=${CCACHE_DIR:-"$work/ccache"}
 mkdir -p "$ccache"
 ccache=$(cd "$ccache" && pwd)
 export CCACHE_DIR="$ccache" CCACHE_MAXSIZE=${CCACHE_MAXSIZE:-3G}
+rom="$work/ykw1/rom"
+mkdir -p "$rom"
 
 # run a command where the Vita's toolchain is: here, or in the VitaSDK image
 vita_run() {
@@ -36,6 +55,24 @@ vita_run() {
             'command -v ninja >/dev/null && command -v ccache >/dev/null || { apt-get update -qq && apt-get install -y -qq ninja-build ccache >/dev/null; }; exec "$@"' _ "$@"
     fi
 }
+
+if [ -n "$mod_dir" ]; then
+    echo "== Single-screen mod: checking the copy"
+    # the three SHA-1 that the mod's README gives for an unmodified cartridge copy, with no update
+    sha=$(sha1sum "$dump" | awk '{print $1}')
+    case "$sha" in
+        4efd1e6cc434af8c20c7f262f06695e81396b08c) patch="$mod_dir/Yo-kai Watch USA.xdelta" ;;
+        6968d76933d4092cde89748de5287eaa3e40e378) patch="$mod_dir/Yo-kai Watch EUR.xdelta" ;;
+        *) echo "this copy isn't an unmodified American or European Yo-kai Watch 1 (SHA-1 $sha), so the mod can't be applied: use the copy without the update and without other mods" >&2; exit 1 ;;
+    esac
+    [ -f "$patch" ] || { echo "missing $patch" >&2; exit 1; }
+    command -v xdelta3 >/dev/null || { echo "xdelta3 is needed to apply the mod: install it (sudo apt install xdelta3)" >&2; exit 1; }
+    modded="$rom/$(basename "${dump%.*}")-single-screen.${dump##*.}"
+    echo "== Applying $(basename "$patch") to a copy in $rom"
+    xdelta3 -d -f -s "$dump" "$patch" "$modded"
+    [ "$(stat -c %s "$dump")" = "$(stat -c %s "$modded")" ] || { echo "the patched copy has another size: it is not a copy the console can read" >&2; exit 1; }
+    dump=$modded
+fi
 
 echo "== Building the recompiler"
 export CARGO_TARGET_DIR="$work/tools"
@@ -76,10 +113,16 @@ vita_run ninja -C "$build" -j "$(nproc)"
 echo "== The compiler cache, after this build"
 vita_run ccache -s || true
 
-rom="$work/ykw1/rom"
-mkdir -p "$rom"
 cp "$build/$game.suprx" "$rom/$game.suprx"
+if [ -n "$mod_dir" ]; then
+    echo single-screen > "$rom/mod.txt"
+else
+    rm -f "$rom/mod.txt"
+fi
 cp "$build/clockwork.vpk" "$work/yokai-watch-1-vita.vpk"
 echo "== The application (holds nothing of the game): $work/yokai-watch-1-vita.vpk"
 echo "== The code of your version, for you alone: $rom/$game.suprx"
 echo "   Both go to ux0:data/ykw1/rom/ on the console, with your dump beside them as <name>.3ds."
+if [ -n "$mod_dir" ]; then
+    echo "   With the mod, the copy to use is $dump (the .suprx was made from it), and rom/mod.txt goes too."
+fi
