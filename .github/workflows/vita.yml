@@ -67,7 +67,21 @@ jobs:
           fi
 
       - name: Download the decrypted dump
-        run: curl -fL --retry 3 -o "$RUNNER_TEMP/dump.3ds" "$YW1_DUMP_URL"
+        run: |
+          # Google Drive stops big files behind a "can't scan this file" page, which curl can't pass: gdown can.
+          if [[ "$YW1_DUMP_URL" == *drive.google.com* ]]; then
+            python3 -m venv "$RUNNER_TEMP/venv"
+            "$RUNNER_TEMP/venv/bin/pip" install --quiet gdown
+            "$RUNNER_TEMP/venv/bin/gdown" --fuzzy "$YW1_DUMP_URL" -O "$RUNNER_TEMP/dump.3ds"
+          else
+            curl -fL --retry 3 -o "$RUNNER_TEMP/dump.3ds" "$YW1_DUMP_URL"
+          fi
+          # a 3DS dump has the NCSD header at 0x100; an HTML page from a share link does not
+          if [ "$(dd if="$RUNNER_TEMP/dump.3ds" bs=1 skip=256 count=4 2>/dev/null)" != "NCSD" ]; then
+            echo "The download is not a 3DS dump (no NCSD header): check the link is shared with anyone" >&2
+            exit 1
+          fi
+          ls -l "$RUNNER_TEMP/dump.3ds"
 
       - name: Make the code of the version
         run: vita/build_game.sh "$RUNNER_TEMP/dump.3ds" "$RUNNER_TEMP/clockwork-build"
