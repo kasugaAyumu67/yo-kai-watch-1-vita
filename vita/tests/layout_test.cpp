@@ -70,6 +70,13 @@ int main() {
         check(s ? std::abs(r.w / r.h - 4.0f / 3) < 0.01f : r.w == WIDTH, "the bottom one in proportion, the top one all over");
         check(std::abs(r.x + r.w / 2 - WIDTH / 2) < 0.01f, "in the middle");
     }
+    // the bottom screen alone: the same picture fills what is beside it, so no black edge shows (frontend_vita.cpp)
+    {
+        const Rect whole = whole_display(), r = view_of(BOTTOM).place;
+        check(whole.x == 0 && whole.y == 0 && whole.w == WIDTH && whole.h == HEIGHT, "the fill covers the whole console's screen");
+        check(r.x >= whole.x && r.x + r.w <= whole.x + whole.w && r.y == whole.y && r.h == whole.h, "the bottom screen's own place lies inside the fill");
+        check(SIDE_LIGHT > 0 && SIDE_LIGHT < 1, "the fill is dimmer than the picture, and not black");
+    }
 
     // what starts with which screen
     Director d;

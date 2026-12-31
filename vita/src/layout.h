@@ -44,6 +44,12 @@ struct View { // the one screen shown, where, and what goes over it; or a menu, 
 Scene classify(const pica::SceneInfo &s);
 View view_of(Screen screen);
 
+// When the bottom screen is shown alone, its own picture stays at its 4:3 place, and the rest of the console's screen shows the same
+// picture over all of it, half as bright (frontend_vita.cpp): no black edge is left, and nothing is stretched. Menus are not
+// affected: they are drawn in full by hud.cpp.
+constexpr float SIDE_LIGHT = 0.5f;
+inline Rect whole_display() { return {0, 0, float(WIDTH), float(HEIGHT)}; }
+
 // a finger on the console's screen, or none; in its pixels
 struct Finger {
     bool down = false;

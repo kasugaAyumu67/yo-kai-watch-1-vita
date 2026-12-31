@@ -61,6 +61,10 @@ Yo-kai Watch 1 no se ha comprobado.
 El journal de la consola está en `ux0:data/ykw1/log.txt` y muestra `real frames/s (30 at most)`. Hay que anotar
 esa cifra en la calle, en un combate y en un menú, y compararla con el objetivo de 30.
 
+## Pantalla única
+
+Ver `docs/reference/pantalla-unica.md`: qué se cambió (la pantalla inferior entera ya no deja bandas negras a los lados), qué falta (identificar las texturas de Yo-kai Watch 1: sin el volcado no se puede), y las referencias usadas (Azahar, DekUI, msr2ds, la versión de Switch).
+
 ## Notas
 
 - `docs/reference/yw2-port-notes.md`: las notas completas del port de Yo-kai Watch 2 (en francés), con las

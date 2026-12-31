@@ -156,8 +156,9 @@ void show(int index) {
     sceDisplaySetFrameBuf(&fb, SCE_DISPLAY_SETBUF_NEXTFRAME);
 }
 
-// nearest-neighbour, opaque; rows are built in cached memory because display memory is slow to touch
-void draw(const Frame &f, const layout::Rect &place, uint32_t *to) {
+// nearest-neighbour, opaque; rows are built in cached memory because display memory is slow to touch. dim: half as bright, for
+// the fill beside a bottom screen shown alone (layout::SIDE_LIGHT)
+void draw(const Frame &f, const layout::Rect &place, uint32_t *to, bool dim = false) {
     struct {
         int x, y, w, h;
     } r = {int(place.x), int(place.y), int(place.w), int(place.h)};
@@ -169,7 +170,8 @@ void draw(const Frame &f, const layout::Rect &place, uint32_t *to) {
         if (sy != last) {
             const uint32_t *src = f.pixels.data() + size_t(sy) * size_t(f.w);
             uint32_t step = uint32_t((uint64_t(f.w) << 16) / uint32_t(r.w)), u = 0;
-            for (int x = 0; x < r.w; x++, u += step) row[x] = src[u >> 16] | 0xFF000000u;
+            if (dim) for (int x = 0; x < r.w; x++, u += step) row[x] = ((src[u >> 16] >> 1) & 0x007F7F7Fu) | 0xFF000000u;
+            else for (int x = 0; x < r.w; x++, u += step) row[x] = src[u >> 16] | 0xFF000000u;
             last = sy;
         }
         std::memcpy(to + size_t(r.y + y) * WIDTH + r.x, row, size_t(r.w) * 4);
@@ -189,6 +191,7 @@ void display_loop() {
         }
         layout::View v = arrange(nullptr);
         if (drawn[back] != v.screen) std::memset(buffers[back], 0, FB_BYTES), drawn[back] = v.screen;
+        if (v.screen == layout::BOTTOM) draw(shown[v.screen], layout::whole_display(), buffers[back], true); // no black beside it
         draw(shown[v.screen], v.place, buffers[back]);
         show(back);
         back ^= 1;
@@ -285,8 +288,15 @@ void display_loop_gpu() {
         if (!sources[v.screen]) continue;
         if (v.screen == layout::TOP || menu) hud::arrange(v.overlay, sight, v.player, &arrangement, v.strength);
         else {
-            arrangement.piece_count = 1, arrangement.pieces[0] = {};
-            arrangement.pieces[0].source = compose::BOTTOM, arrangement.pieces[0].from = {0, 0, 320, 240}, arrangement.pieces[0].to = {v.place.x, v.place.y, v.place.w, v.place.h};
+            // the same picture all over the console's screen, half as bright, and then the bottom screen at its own place: no black beside it
+            arrangement.piece_count = 2;
+            compose::Piece &fill = arrangement.pieces[0], &own = arrangement.pieces[1];
+            fill = {}, own = {};
+            fill.source = own.source = compose::BOTTOM;
+            fill.from = own.from = {0, 0, 320, 240};
+            fill.to = {0, 0, float(layout::WIDTH), float(layout::HEIGHT)};
+            for (float &c : fill.tint) c = layout::SIDE_LIGHT;
+            own.to = {v.place.x, v.place.y, v.place.w, v.place.h};
         }
         if (int all = 0, left = menu ? gxm::programs_waiting(&all) : 0; left) hud::progress(&arrangement, float(all - left) / float(all));
         add_menu(&arrangement, sources);
