@@ -81,7 +81,6 @@ std::vector<std::unique_ptr<Surface>> surfaces;
 std::vector<uint32_t> rows; // for copies to and from the GPU's memory
 std::atomic<int> wanted_detail[2] = {0, 0}; // of the top and of the bottom screen
 static bool skip_bottom = false; // set_skip_bottom
-void set_skip_bottom(bool on) { skip_bottom = on; }
 int detail_now[2] = {0, 0};
 struct Size {
     uint32_t w, h;
@@ -1035,6 +1034,7 @@ void leave_stencil() { no_stencil = true; }
 static std::atomic<bool> compare_next{false};
 void compare_from_now_on() { compare_next = true; }
 
+void set_skip_bottom(bool on) { skip_bottom = on; }
 void set_detail(int screen, int which) { wanted_detail[screen] = std::clamp(which, 0, (screen ? int(std::size(BOTTOM_DETAILS)) : int(std::size(TOP_DETAILS))) - 1); }
 int detail(int screen) { return wanted_detail[screen]; }
 bool room_for(int screen, int which) {
