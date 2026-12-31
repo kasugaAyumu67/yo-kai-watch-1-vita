@@ -234,6 +234,9 @@ bool Director::act(frontend::Input *in, Finger f, double now) {
         }
         // something is said, and the game waits: a finger anywhere goes on, as A does
         if (finger_ == IGNORED && scene_ == QUESTION && overlay() != hud::ASKING && shown() == TOP) finger_ = GAME, spot_ = {}, spot_.button = BTN_A;
+        // with the mod the bottom screen is the whole display: a finger that is on no button of an open menu still goes to the game,
+        // on the same scale as the bottom screen (320 by 240), as the mod's own touches are
+        if (finger_ == IGNORED && mod_ && !lens && whole.holds(f.x, f.y)) finger_ = GAME, spot_ = {{whole.x, whole.y, whole.w, whole.h}, {0, 0, 320, 240}};
         if (finger_ == IGNORED && lens) finger_ = LENS_FINGER;
     }
     if (finger_ == LENS_FINGER) hand_.finger(in, f, now);
