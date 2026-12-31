@@ -570,6 +570,9 @@ void init() {
             if (layout::top_fit) LOG("layout: screen=fit, the top screen at 5:3 and centred");
             if (mod) director.set_single_mod(true), LOG("layout: the single-screen mod: one screen, the bottom screen's touches over all of it");
             if (mod) pica::gpu::set_detail(1, 0);
+            // the measured default with the mod: the top screen at 720 by 408 and not left to the governor (it climbed to 960 by 544 and
+            // the game fell to 18 frames a second); config.txt detail= still wins, as it is read below
+            if (mod && lines.find("detail=") == std::string::npos) pica::gpu::set_detail(0, 2), detail_fixed = true, LOG("layout: the single-screen mod: top screen at detail 2 (720 by 408)");
             if (mod && lines.find("bottom=off") != std::string::npos) pica::gpu::set_skip_bottom(true), LOG("layout: bottom=off: the bottom screen is not drawn");
         }
         if (lines.find("clocks=full") != std::string::npos) perf_vita::keep_clocks();
