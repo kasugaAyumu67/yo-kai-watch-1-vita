@@ -738,6 +738,13 @@ backend::Program *program_for(const Combiner &c, const backend::Output &o, backe
         }
         if (!made.source.empty()) return report.stand_ins++, program_for(plain_one(c), o, shape, WHOLE, true);
     }
+    if (at_once && !checking) { // a stand-in is compiled in advance, never here: the game waits for nothing but the draw does without it
+        std::string source = fragment_source(c, backend::HLSL, style);
+        if (!backend::program_ready(source)) {
+            made.source = std::move(source);
+            return nullptr;
+        }
+    }
     made.source.clear();
     while (!(made.program = backend::program(fragment_source(c, backend::HLSL, style), o, shape)) && !backend::HLSL && dialect + 1 < DIALECTS) {
         dialect++;

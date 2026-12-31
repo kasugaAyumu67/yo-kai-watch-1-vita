@@ -125,7 +125,7 @@ int main() {
     }
     start_log_writer();
     frontend_vita::init();
-    if (pica::gpu::active()) gxm::prepare_listed(files.programs.string());
+    if (pica::gpu::active()) gxm::prepare_listed((files.programs.empty() ? home::place("rom/programs.bin") : files.programs).string());
     fatal_hook = on_fatal;
 
     if (!testing && !game_code::linked()) {

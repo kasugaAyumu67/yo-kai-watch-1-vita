@@ -1,6 +1,7 @@
 // Shader programs from Cg source, compiled on the console by Sony's libshacccg.suprx, then kept on the
 // memory card. The library is the player's own copy: it is loaded from where homebrew expects it.
 #include "device.h"
+#include "renderer.h"
 
 #include "home.h"
 #include "log.h"
@@ -17,6 +18,7 @@
 #include <pthread.h>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include <psp2/io/dirent.h>
@@ -224,6 +226,58 @@ std::vector<uint64_t> on_the_card() {
     return all;
 }
 
+// ---- what the game asks for, kept for the next start ----
+// Every new program the game asks for is written to the list (programs.bin, on the card beside the dump) by a thread of its own, once.
+// The next start then compiles them in the menus, with the bar that counts them, and not in a scene
+std::mutex record_lock;
+std::condition_variable record_ready;
+std::deque<std::pair<bool, std::string>> to_record;
+
+void *record_loop(void *) {
+    sceKernelChangeThreadPriority(sceKernelGetThreadId(), 175);
+    std::unordered_set<uint64_t> there; // those in the list already
+    std::string all;
+    if (SceUID f = sceIoOpen(list.c_str(), SCE_O_RDONLY, 0); f >= 0) {
+        all.resize(size_t(std::max<SceOff>(sceIoLseek(f, 0, SCE_SEEK_END), 0)));
+        sceIoLseek(f, 0, SCE_SEEK_SET);
+        if (sceIoRead(f, all.data(), SceSize(all.size())) != int(all.size())) all.clear();
+        sceIoClose(f);
+    }
+    for (size_t at = 0; at + 5 <= all.size();) {
+        uint32_t length;
+        std::memcpy(&length, &all[at + 1], 4);
+        if (length > all.size() - at - 5) break;
+        there.insert(hash_of(all.substr(at + 5, length).c_str(), all[at] == 'V'));
+        at += 5 + length;
+    }
+    std::unique_lock lk(record_lock);
+    for (;;) {
+        record_ready.wait(lk, [] { return !to_record.empty(); });
+        const bool vertex = to_record.front().first;
+        const std::string source = std::move(to_record.front().second);
+        to_record.pop_front();
+        lk.unlock();
+        if (there.insert(hash_of(source.c_str(), vertex)).second) {
+            std::string record(5 + source.size(), '\0');
+            record[0] = vertex ? 'V' : 'F';
+            const uint32_t length = uint32_t(source.size());
+            std::memcpy(&record[1], &length, 4);
+            std::memcpy(&record[5], source.data(), source.size());
+            if (SceUID f = sceIoOpen(list.c_str(), SCE_O_WRONLY | SCE_O_CREAT | SCE_O_APPEND, 0777); f >= 0) {
+                sceIoWrite(f, record.data(), SceSize(record.size()));
+                sceIoClose(f);
+            }
+        }
+        lk.lock();
+    }
+}
+
+void record(const std::string &source, bool vertex) { // on the drawing thread: only a note of it
+    std::lock_guard lk(record_lock);
+    to_record.emplace_back(vertex, source);
+    record_ready.notify_one();
+}
+
 void *read_ahead(void *) {
     sceKernelChangeThreadPriority(sceKernelGetThreadId(), 165);
     read_list();
@@ -307,6 +361,13 @@ bool start_threads() { // with known_lock
 
 void prepare_listed(const std::string &file) {
     list = file;
+    if (!file.empty() && !pica::gpu::new_program) { // not on a PC, where headless writes its own list
+        pthread_attr_t attr;
+        pthread_attr_init(&attr);
+        pthread_attr_setstacksize(&attr, 256 * 1024);
+        pthread_t thread;
+        if (pthread_create(&thread, &attr, record_loop, nullptr) == 0) pica::gpu::new_program = record;
+    }
     std::lock_guard lk(known_lock);
     start_threads();
 }
