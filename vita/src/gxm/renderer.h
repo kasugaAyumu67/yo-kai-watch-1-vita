@@ -58,7 +58,10 @@ struct Detail {
     int columns, rows;
 };
 constexpr Detail TOP_DETAILS[] = {{400, 240}, {640, 368}, {720, 408}, {848, 480}, {960, 544}}, BOTTOM_DETAILS[] = {{320, 240}, {640, 480}};
-void set_detail(int screen, int which); // from the screen's next picture on. Any thread
+void set_detail(int screen, int which);
+// experiment (config.txt bottom=off with the single-screen mod): the bottom screen's pictures are not drawn at all. The game still
+// makes its commands; the layout may read the bottom screen's draws to tell the scene, so it is off unless asked for
+void set_skip_bottom(bool on); // from the screen's next picture on. Any thread
 int detail(int screen);
 bool room_for(int screen, int which);   // in the GPU's memory, without leaving the textures too little
 void leave_3d(); // draws with lighting, depth or fog go to the software rasterizer from now on

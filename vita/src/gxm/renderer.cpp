@@ -80,6 +80,8 @@ struct Surface {
 std::vector<std::unique_ptr<Surface>> surfaces;
 std::vector<uint32_t> rows; // for copies to and from the GPU's memory
 std::atomic<int> wanted_detail[2] = {0, 0}; // of the top and of the bottom screen
+static bool skip_bottom = false; // set_skip_bottom
+void set_skip_bottom(bool on) { skip_bottom = on; }
 int detail_now[2] = {0, 0};
 struct Size {
     uint32_t w, h;
@@ -908,7 +910,7 @@ int prepare() {
     if (float e = cur.by - std::fabs(cur.ay); e > cur.bottom + 1e-5f) cur.bottom = e;
     if (float e = cur.by + std::fabs(cur.ay); e < cur.top - 1e-5f) cur.top = e;
     cur.cull = regs[CULL_MODE] & 3;
-    cur.skip = !(cur.left < cur.right && cur.bottom < cur.top);
+    cur.skip = !(cur.left < cur.right && cur.bottom < cur.top) || (skip_bottom && cur.surface && cur.surface->width == 240 && cur.surface->height == 320);
     return -1;
 }
 
