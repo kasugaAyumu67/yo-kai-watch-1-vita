@@ -73,6 +73,8 @@ vita_run cmake -S "$repo/vita" -B "$build" -G Ninja \
 
 echo "== Compiling for the Vita"
 vita_run ninja -C "$build" -j "$(nproc)"
+echo "== The compiler cache, after this build"
+vita_run ccache -s || true
 
 rom="$work/ykw1/rom"
 mkdir -p "$rom"
