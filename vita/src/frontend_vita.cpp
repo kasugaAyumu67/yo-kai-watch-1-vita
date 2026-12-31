@@ -31,7 +31,6 @@
 #include <fstream>
 #include <iterator>
 #include <mutex>
-#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -64,19 +63,6 @@ layout::View arrange(const hud::Sight *sight) {
     static layout::View before;
     if (sight) director.see(*sight, seconds());
     bool other = director.follow(scene, seconds());
-    if (other) { // for the textures that tell each scene apart (layout.cpp classify): the bottom screen's, as the log has them
-        std::set<uint32_t> ids;
-        for (uint64_t t : scene.bottom_textures) ids.insert(uint32_t(t ^ t >> 32));
-        std::string line;
-        int n = 0;
-        for (uint32_t id : ids) {
-            if (n++ == 24) break;
-            char b[16];
-            std::snprintf(b, sizeof b, " %08X", id);
-            line += b;
-        }
-        LOG("layout textures: %s scene, bottom draws %d, top 3D draws %d, %zu textures:%s", layout::SCENE_NAMES[director.scene()], scene.bottom_draws, scene.top_3d_draws, ids.size(), line.c_str());
-    }
     layout::View v = director.view();
     if (other || v.screen != before.screen || v.overlay != before.overlay) {
         char after[64] = ""; // in a battle: how long what the bottom screen has there had been waiting, and what covers its wheel
