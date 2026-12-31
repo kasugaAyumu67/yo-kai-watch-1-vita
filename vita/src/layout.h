@@ -49,6 +49,8 @@ View view_of(Screen screen);
 // affected: they are drawn in full by hud.cpp.
 constexpr float SIDE_LIGHT = 0.5f;
 inline Rect whole_display() { return {0, 0, float(WIDTH), float(HEIGHT)}; }
+// config.txt screen=fit with the single-screen mod: the top screen keeps its 5:3 shape, centred, instead of being stretched to 16:9
+extern bool top_fit;
 
 // a finger on the console's screen, or none; in its pixels
 struct Finger {

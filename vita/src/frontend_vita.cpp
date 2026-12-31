@@ -455,6 +455,14 @@ Input input() {
 
     SceTouchData touch{};
     sceTouchPeek(SCE_TOUCH_PORT_FRONT, &touch, 1);
+    // input diagnostics: a line each time the buttons or the touch change, at most 400 lines
+    static uint32_t last_pad = 0, last_touch = 0;
+    static int logged = 0;
+    const uint32_t touch_now = touch.reportNum > 0 ? 1 + (uint32_t(touch.report[0].x) << 8 ^ touch.report[0].y) : 0;
+    if ((pad.buttons != last_pad || touch_now != last_touch) && logged < 400) {
+        LOG("input: buttons %08x, touch %d at %d,%d", pad.buttons, touch.reportNum, touch.reportNum ? touch.report[0].x : -1, touch.reportNum ? touch.report[0].y : -1);
+        last_pad = pad.buttons, last_touch = touch_now, logged++;
+    }
     layout::Finger finger;
     if (touch.reportNum > 0) finger = {true, touch.report[0].x / 2.0f, touch.report[0].y / 2.0f}; // the panel reports 1920x1088
     std::lock_guard lk(director_lock);
@@ -557,6 +565,8 @@ void init() {
                 mod = word.find("single-screen") != std::string::npos;
             }
             if (lines.find("mod=off") != std::string::npos) mod = false;
+            layout::top_fit = mod && lines.find("screen=fit") != std::string::npos;
+            if (layout::top_fit) LOG("layout: screen=fit, the top screen at 5:3 and centred");
             if (mod) director.set_single_mod(true), LOG("layout: the single-screen mod: one screen, the bottom screen's touches over all of it");
         }
         if (lines.find("clocks=full") != std::string::npos) perf_vita::keep_clocks();

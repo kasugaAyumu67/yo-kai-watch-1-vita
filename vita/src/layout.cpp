@@ -45,8 +45,14 @@ Scene classify(const pica::SceneInfo &s) {
     return s.bottom_draws >= 4 ? DUAL : OTHER;
 }
 
+bool top_fit = false;
+
 View view_of(Screen screen) {
     // the top one all over, a little wider than it is on a 3DS (6 in 100); the bottom one as high as the console's screen
+    if (screen == TOP && top_fit) {
+        constexpr float W = HEIGHT * 5.0f / 3; // 906.67 x 544, the 3DS shape, as Azahar's single screen
+        return {TOP, {(WIDTH - W) / 2, 0, W, HEIGHT}};
+    }
     if (screen == TOP) return {TOP, {0, 0, WIDTH, HEIGHT}};
     constexpr float W = HEIGHT * 4.0f / 3;
     return {BOTTOM, {(WIDTH - W) / 2, 0, W, HEIGHT}};
@@ -214,7 +220,7 @@ bool Director::act(frontend::Input *in, Finger f, double now) {
     else if (finger_ == FREE) { // what is it on?
         finger_ = IGNORED;
         // the bottom screen's place: its own, or with the single-screen mod, the whole display (its picture is stretched there)
-        const Rect whole = mod_ ? whole_display() : view_of(BOTTOM).place;
+        const Rect whole = mod_ ? view_of(TOP).place : view_of(BOTTOM).place;
         if ((shown() == BOTTOM || mod_) && overlay() == hud::NONE) {
             if (whole.holds(f.x, f.y)) finger_ = GAME, spot_ = {{whole.x, whole.y, whole.w, whole.h}, {0, 0, 320, 240}};
         } else if (overlay() != hud::NONE) {
