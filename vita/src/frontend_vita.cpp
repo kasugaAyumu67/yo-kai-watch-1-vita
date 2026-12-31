@@ -110,7 +110,8 @@ void size_pictures(layout::Scene scene, uint32_t pictures) {
         }
         from = {now, t, pictures};
     }
-    if (other) pica::gpu::set_detail(0, governor.wanted().top), pica::gpu::set_detail(1, governor.wanted().bottom);
+    // with the single-screen mod the bottom screen is never shown: it is drawn at its smallest size, which costs the GPU little
+    if (other) pica::gpu::set_detail(0, governor.wanted().top), pica::gpu::set_detail(1, director.single_mod() ? 0 : governor.wanted().bottom);
 }
 
 // How much of the console that takes (power.h), and when more is about to be needed
@@ -568,6 +569,7 @@ void init() {
             layout::top_fit = mod && lines.find("screen=fit") != std::string::npos;
             if (layout::top_fit) LOG("layout: screen=fit, the top screen at 5:3 and centred");
             if (mod) director.set_single_mod(true), LOG("layout: the single-screen mod: one screen, the bottom screen's touches over all of it");
+            if (mod) pica::gpu::set_detail(1, 0);
         }
         if (lines.find("clocks=full") != std::string::npos) perf_vita::keep_clocks();
         if (lines.find("log=full") != std::string::npos) perf_vita::report_every = 10;
