@@ -625,9 +625,9 @@ void init() {
             compose::top_place = {top.x, top.y, top.w, top.h};
             if (mod) director.set_single_mod(true), LOG("layout: the single-screen mod: one screen, the bottom screen's touches over all of it");
             if (mod) pica::gpu::set_detail(1, 0);
-            // with the mod the top screen's size is measured as the other picture kinds are: up to the Vita's 960 by 544 while the GPU
-            // keeps the game at 30 frames a second, down when it doesn't (as YW2 does). config.txt detail= fixes it, as it is read below
-            if (mod && lines.find("detail=") == std::string::npos) LOG("layout: the single-screen mod: the top screen's size follows the frame rate, 960 by 544 at most");
+            // with the mod the top screen is drawn at the Vita's own 960 by 544, not left to the governor (which stayed at 720 by 408).
+            // If the GPU runs short of room it falls back to 848 by 480. config.txt detail= still wins, as it is read below
+            if (mod && lines.find("detail=") == std::string::npos) pica::gpu::set_detail(0, 4), detail_fixed = true, LOG("layout: the single-screen mod: top screen at 960 by 544, 848 by 480 if the GPU runs short");
             // azahar keeps the Vita's CPU at its clock all the time; the governor's menus at a quarter of it made the menus slow to answer
             // a touch. clocks=auto gives the governor back
             if (mod && lines.find("clocks=auto") == std::string::npos) perf_vita::keep_clocks(), LOG("layout: the single-screen mod: the clocks kept whole (clocks=auto gives them back)");
