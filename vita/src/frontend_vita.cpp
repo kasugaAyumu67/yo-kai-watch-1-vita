@@ -279,6 +279,9 @@ void display_loop_gpu() {
         if (waiting.wait(v, sight, layers, sources[compose::CARDS], shown[0].image, now)) continue;
         for (int s = 0; s < 2; s++) {
             Frame &f = shown[s];
+            // the size the game itself gives each screen, as it changes: the single-screen mod's, if it is not the 3DS's 400 by 240
+            static uint32_t seen[2][2] = {};
+            if (f.w && (seen[s][0] != f.w || seen[s][1] != f.h)) seen[s][0] = f.w, seen[s][1] = f.h, LOG("frame: the game gives its %s screen %u by %u", s ? "bottom" : "top", f.w, f.h);
             sources[s] = f.image;
             if (f.image || !f.w || (s != v.screen && !v.overlay)) continue;
             if (copied[s] != f.serial) { // drawn by the processor
