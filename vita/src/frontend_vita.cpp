@@ -64,6 +64,10 @@ layout::View arrange(const hud::Sight *sight) {
     if (sight) director.see(*sight, seconds());
     bool other = director.follow(scene, seconds());
     layout::View v = director.view();
+    if (director.single_mod()) { // the bottom one (the map) is drawn large only while it is shown: its pictures are costly to draw
+        const int bottom = v.screen == layout::BOTTOM && pica::gpu::room_for(1, 1) ? 1 : 0;
+        if (pica::gpu::detail(1) != bottom) pica::gpu::set_detail(1, bottom);
+    }
     if (other || v.screen != before.screen || v.overlay != before.overlay) {
         char after[64] = ""; // in a battle: how long what the bottom screen has there had been waiting, and what covers its wheel
         if (director.scene() == layout::BATTLE && sight) std::snprintf(after, sizeof after, ", after %.0f ms, cover %u", director.waited() * 1000, unsigned(sight->cover));
@@ -89,7 +93,10 @@ void size_pictures(layout::Scene scene, uint32_t pictures) {
     } from;
     static Scene candidate = SCENES, scene_now = SCENES;
     static double since = 0;
-    if (detail_fixed) return;
+    if (detail_fixed) { // with the mod the top screen is 848 by 480 while the GPU has the room for it: else 720 by 408, for good
+        if (pica::gpu::detail(0) == 3 && backend::room_left() < 8u << 20) pica::gpu::set_detail(0, 2), LOG("layout: the GPU has no room for 848 by 480: the top screen at 720 by 408");
+        return;
+    }
     const double now = seconds();
     if (scene != candidate) candidate = scene, since = now;
     // a message, or the moment between two scenes, isn't worth another size
@@ -589,7 +596,7 @@ void init() {
             if (mod) pica::gpu::set_detail(1, 0);
             // the measured default with the mod: the top screen at 720 by 408 and not left to the governor (it climbed to 960 by 544 and
             // the game fell to 18 frames a second); config.txt detail= still wins, as it is read below
-            if (mod && lines.find("detail=") == std::string::npos) pica::gpu::set_detail(0, 2), detail_fixed = true, LOG("layout: the single-screen mod: top screen at detail 2 (720 by 408)");
+            if (mod && lines.find("detail=") == std::string::npos) pica::gpu::set_detail(0, 3), detail_fixed = true, LOG("layout: the single-screen mod: top screen at detail 3 (848 by 480), 720 by 408 if the GPU runs short");
             // azahar keeps the Vita's CPU at its clock all the time; the governor's menus at a quarter of it made the menus slow to answer
             // a touch. clocks=auto gives the governor back
             if (mod && lines.find("clocks=auto") == std::string::npos) perf_vita::keep_clocks(), LOG("layout: the single-screen mod: the clocks kept whole (clocks=auto gives them back)");

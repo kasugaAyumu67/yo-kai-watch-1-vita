@@ -168,7 +168,6 @@ void Director::pick(int by) {
 void Director::give(int order, double now) { given_ = order == hud::TARGET || order == hud::ZERO ? -1 : now; }
 
 void Director::flip() {
-    if (mod_) return; // one screen only
     chosen_[scene_] = uint8_t(!shown() + 1);
     finger_ = finger_ == FREE ? FREE : IGNORED;
 }
@@ -220,7 +219,8 @@ bool Director::act(frontend::Input *in, Finger f, double now) {
     else if (finger_ == FREE) { // what is it on?
         finger_ = IGNORED;
         // the bottom screen's place: its own, or with the single-screen mod, the whole display (its picture is stretched there)
-        const Rect whole = mod_ ? view_of(TOP).place : view_of(BOTTOM).place;
+        // with the mod the bottom screen is the whole display while the top one is shown, and its own place once it is (SELECT)
+        const Rect whole = mod_ && shown() != BOTTOM ? view_of(TOP).place : view_of(BOTTOM).place;
         if ((shown() == BOTTOM || mod_) && overlay() == hud::NONE) {
             if (whole.holds(f.x, f.y)) finger_ = GAME, spot_ = {{whole.x, whole.y, whole.w, whole.h}, {0, 0, 320, 240}};
         } else if (overlay() != hud::NONE) {

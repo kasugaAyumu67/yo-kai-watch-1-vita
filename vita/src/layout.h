@@ -118,7 +118,7 @@ public:
     bool opens(const frontend::Input &game) const;
 
     Scene scene() const { return scene_; }
-    Screen shown() const { return mod_ ? TOP : chosen_[scene_] ? Screen(chosen_[scene_] - 1) : home(); }
+    Screen shown() const { return chosen_[scene_] ? Screen(chosen_[scene_] - 1) : mod_ ? TOP : home(); } // with the mod, SELECT still shows the bottom one (the map)
     // The single-screen mod (ROM-patched, see vita/build_game.sh): the game draws both screens' content on the top one, and its
     // bottom screen is the whole console's, stretched (Azahar's layout for it). Then SELECT does nothing, and the bottom screen's
     // touches go anywhere on the display, to the same 320x240 the game has them in.

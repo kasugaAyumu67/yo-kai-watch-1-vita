@@ -663,8 +663,10 @@ int main() {
         d.set_single_mod(true);
         check(d.single_mod() && d.shown() == TOP, "the mod: the top screen only");
         check(view_of(TOP).place.w == WIDTH, "the mod: the top screen all over (no change)");
-        for (int i = 0; i < 4; i++) select(d);
-        check(d.shown() == TOP, "the mod: SELECT does not change the screen");
+        select(d);
+        check(d.shown() == BOTTOM, "the mod: SELECT shows the bottom one, the map, as without the mod");
+        select(d);
+        check(d.shown() == TOP, "the mod: and SELECT again gives the top back");
         for (double t = 0; t < 2; t += 1.0 / 60) d.follow(scene(40, 38, 13, 2), now + t);
         now += 2;
         check(d.shown() == TOP && d.view().screen == TOP, "the mod: still the top, in exploring");
