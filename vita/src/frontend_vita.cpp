@@ -186,6 +186,26 @@ void draw(const Frame &f, const layout::Rect &place, uint32_t *to, bool dim = fa
     }
 }
 
+// config.txt capture=1: every 20 seconds the picture the console shows goes to frame.ppm, to compare with what the eye sees
+bool capture_frames = false;
+void capture_frame() {
+    static double last = -1e9;
+    const double now = seconds();
+    if (!capture_frames || now - last < 20) return;
+    last = now;
+    const uint32_t *pixels = gxm::last_frame(); // the picture shown last: the GPU is long done with it
+    if (!pixels) return;
+    if (std::FILE *f = std::fopen((home::now / "frame.ppm").string().c_str(), "wb")) {
+        std::fprintf(f, "P6\n%d %d\n255\n", layout::WIDTH, layout::HEIGHT);
+        for (int i = 0; i < layout::WIDTH * layout::HEIGHT; i++) { // the pixels are A8B8G8R8
+            const unsigned char rgb[3] = {uint8_t(pixels[i]), uint8_t(pixels[i] >> 8), uint8_t(pixels[i] >> 16)};
+            std::fwrite(rgb, 1, 3, f);
+        }
+        std::fclose(f);
+        LOG("capture: frame.ppm written");
+    }
+}
+
 void display_loop() {
     perf_vita::set_priority(128);
     Frame shown[2];
@@ -313,6 +333,7 @@ void display_loop_gpu() {
         add_menu(&arrangement, sources);
         shown_view = v, last = now, shown_count[0] = shown[0].count, shown_count[1] = shown[1].count;
         screen::show(arrangement.pieces, arrangement.piece_count, sources); // waits for the screen when it is ahead
+        capture_frame();
     }
 }
 
@@ -596,6 +617,8 @@ void init() {
             // the default: the top screen all over the display, nothing cut and no black bars, 6 in 100 wider than the 3DS's 5:3;
             // screen=fit keeps the 5:3 centred, with black beside it
             layout::top_fit = mod && lines.find("screen=fit") != std::string::npos;
+            capture_frames = lines.find("capture=1") != std::string::npos;
+            if (capture_frames) LOG("capture: frame.ppm every 20 seconds (capture=1)");
             if (mod && !layout::top_fit) LOG("layout: the top screen all over the display (screen=fit keeps the 5:3 centred)");
             if (layout::top_fit) LOG("layout: screen=fit, the top screen at 5:3 and centred");
             const layout::Rect top = layout::view_of(layout::TOP).place;
