@@ -590,8 +590,11 @@ void init() {
                 mod = word.find("single-screen") != std::string::npos;
             }
             if (lines.find("mod=off") != std::string::npos) mod = false;
-            layout::top_fit = mod && lines.find("screen=full") == std::string::npos; // the default: 5:3 centred, not cut and not stretched
-            if (layout::top_fit) LOG("layout: the top screen at 5:3 and centred (screen=full stretches it to all of the display)");
+            // the default: the top screen all over the display, nothing cut and no black bars, 6 in 100 wider than the 3DS's 5:3;
+            // screen=fit keeps the 5:3 centred, with black beside it
+            layout::top_fit = mod && lines.find("screen=fit") != std::string::npos;
+            if (mod && !layout::top_fit) LOG("layout: the top screen all over the display (screen=fit keeps the 5:3 centred)");
+            if (layout::top_fit) LOG("layout: screen=fit, the top screen at 5:3 and centred");
             const layout::Rect top = layout::view_of(layout::TOP).place;
             compose::top_place = {top.x, top.y, top.w, top.h};
             if (mod) director.set_single_mod(true), LOG("layout: the single-screen mod: one screen, the bottom screen's touches over all of it");
