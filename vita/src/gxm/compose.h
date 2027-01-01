@@ -15,6 +15,8 @@ enum Source : uint8_t { TOP, BOTTOM, MARKS, CARDS, UNDER_TOP, UNDER_BOTTOM, STAR
 struct Box { // x to the right, y down
     float x = 0, y = 0, w = 0, h = 0;
 };
+// the top screen's picture and everything drawn with it goes here: the whole display, or 5:3 centred (layout::view_of)
+inline Box top_place{0, 0, float(WIDTH), float(HEIGHT)};
 struct Piece {
     Source source = TOP;
     Box from;          // in the picture's own pixels; past an edge its last ones are repeated

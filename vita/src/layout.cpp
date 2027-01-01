@@ -220,7 +220,7 @@ bool Director::act(frontend::Input *in, Finger f, double now) {
         finger_ = IGNORED;
         // the bottom screen's place: its own, or with the single-screen mod, the whole display (its picture is stretched there)
         // with the mod the bottom screen is the whole display while the top one is shown, and its own place once it is (SELECT)
-        const Rect whole = mod_ && shown() != BOTTOM ? view_of(TOP).place : view_of(BOTTOM).place;
+        const Rect whole = mod_ ? (shown() != BOTTOM ? Rect{0, 0, WIDTH, HEIGHT} : view_of(BOTTOM).place) : view_of(BOTTOM).place;
         if ((shown() == BOTTOM || mod_) && overlay() == hud::NONE) {
             if (whole.holds(f.x, f.y)) finger_ = GAME, spot_ = {{whole.x, whole.y, whole.w, whole.h}, {0, 0, 320, 240}};
         } else if (overlay() != hud::NONE) {

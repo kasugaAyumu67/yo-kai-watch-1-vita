@@ -382,7 +382,11 @@ constexpr float ACROSS = 2.4f, DOWN = 544.0f / 240; // from the top screen's pix
 struct Builder {
     Arrangement &a;
     bool right = false; // each thing as far from the right edge as it would be from the left one, but not itself turned around
-    Box side(Box to) const { return right ? Box{compose::WIDTH - to.x - to.w, to.y, to.w, to.h} : to; }
+    Box side(Box to) const { // 960 by 544 coordinates into top_place: the whole display, or 5:3 centred
+        if (right) to.x = compose::WIDTH - to.x - to.w;
+        const float s = compose::top_place.w / compose::WIDTH;
+        return {compose::top_place.x + to.x * s, compose::top_place.y + to.y, to.w * s, to.h};
+    }
     Piece *piece(compose::Source source, Box from, Box to, float radius = 0, float alpha = STRENGTH) {
         if (a.piece_count >= compose::PIECES) return &a.pieces[compose::PIECES - 1];
         Piece &p = a.pieces[a.piece_count++];

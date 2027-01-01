@@ -590,8 +590,10 @@ void init() {
                 mod = word.find("single-screen") != std::string::npos;
             }
             if (lines.find("mod=off") != std::string::npos) mod = false;
-            layout::top_fit = mod && lines.find("screen=fit") != std::string::npos;
-            if (layout::top_fit) LOG("layout: screen=fit, the top screen at 5:3 and centred");
+            layout::top_fit = mod && lines.find("screen=full") == std::string::npos; // the default: 5:3 centred, not cut and not stretched
+            if (layout::top_fit) LOG("layout: the top screen at 5:3 and centred (screen=full stretches it to all of the display)");
+            const layout::Rect top = layout::view_of(layout::TOP).place;
+            compose::top_place = {top.x, top.y, top.w, top.h};
             if (mod) director.set_single_mod(true), LOG("layout: the single-screen mod: one screen, the bottom screen's touches over all of it");
             if (mod) pica::gpu::set_detail(1, 0);
             // the measured default with the mod: the top screen at 720 by 408 and not left to the governor (it climbed to 960 by 544 and
