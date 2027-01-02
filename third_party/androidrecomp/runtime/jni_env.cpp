@@ -1249,8 +1249,12 @@ void Handle(size_t index, Arm64Ctx* c) {
       // Nimble bridge hands Java an object per registered component and asks
       // it back which component that was. A handle we made carries its own
       // text, and here that text *is* the id.
+      // getPath and getAbsolutePath are the same for a File that was built
+      // from an absolute path: its text is the answer (Yo-kai Watch 1 port).
       if (name && (strcmp(name, "getBytes") == 0 ||
                    strcmp(name, "toString") == 0 ||
+                   strcmp(name, "getPath") == 0 ||
+                   strcmp(name, "getAbsolutePath") == 0 ||
                    strcmp(name, "getComponentId") == 0)) {
         NoteCalled(name);
         // getBytes and toString are called *on* the object; getComponentId
@@ -1280,6 +1284,19 @@ void Handle(size_t index, Arm64Ctx* c) {
                    strcmp(name, "loadClass") == 0)) {
         NoteCalled(name);
         c->x[0] = Allocate();
+        return;
+      }
+      // Context.getFilesDir(): the directory the title keeps its own data in.
+      // It is created here because the engine writes into it without checking
+      // it exists, and a File that names a missing directory reads as absent.
+      // ARC_FILES_DIR overrides the default location (Yo-kai Watch 1 port).
+      if (name && strcmp(name, "getFilesDir") == 0) {
+        NoteCalled(name);
+        static const char* dir =
+            getenv("ARC_FILES_DIR") ? getenv("ARC_FILES_DIR") : "dump/files";
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+        c->x[0] = AllocateText(dir);
         return;
       }
       // Where the Nimble SDK expects its backend to be. Its C++ half is a
@@ -1475,6 +1492,34 @@ void Handle(size_t index, Arm64Ctx* c) {
           c->x[0] = ec ? 0 : 1;
           return;
         }
+      }
+      // The file-system questions a java.io.File asks. Its handle carries its
+      // path as text, so the receiver is the question: exists, isDirectory and
+      // isFile say what is on disk, and mkdirs makes it. Unanswered these read
+      // as false, and the engine takes its "not there" branch (Yo-kai Watch 1
+      // port): a data directory it never creates, and data it never loads.
+      if (name && (strcmp(name, "exists") == 0 || strcmp(name, "isDirectory") == 0 ||
+                   strcmp(name, "isFile") == 0 || strcmp(name, "mkdirs") == 0) &&
+          arc_jni_owns(c->x[1])) {
+        NoteCalled(name);
+        const char* p = reinterpret_cast<const char*>(c->x[1]);
+        std::error_code ec;
+        bool r = false;
+        if (strcmp(name, "mkdirs") == 0) {
+          if (!std::filesystem::is_directory(p, ec))
+            std::filesystem::create_directories(p, ec);
+          r = !ec && std::filesystem::is_directory(p, ec);
+        } else if (strcmp(name, "exists") == 0) {
+          r = std::filesystem::exists(p, ec);
+        } else if (strcmp(name, "isDirectory") == 0) {
+          r = std::filesystem::is_directory(p, ec);
+        } else {
+          r = std::filesystem::is_regular_file(p, ec);
+        }
+        static const bool trace = getenv("ARC_TRACE_FILES") != nullptr;
+        if (trace) fprintf(stderr, "[file] %-11s %d %s\n", name, r ? 1 : 0, p);
+        c->x[0] = r ? 1 : 0;
+        return;
       }
       bool answered = false;
       c->x[0] = FlagForMethod(c, c->x[2], &answered) ? 1 : 0;
