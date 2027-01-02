@@ -885,6 +885,10 @@ void OnInvalidParameter(const wchar_t* expr, const wchar_t* fn,
 // Entradas "raw:" son funciones C planas (no JNI), como ANativeActivity_onCreate.
 // Los argumentos empiezan en x0. Tokens: act (un ANativeActivity del host),
 // env, obj, o un número.
+// The activity handed to ANativeActivity_onCreate, kept so the frame loop can
+// reach the callbacks the engine filled in during that call.
+static void* g_activity = nullptr;
+
 static void* MakeNativeActivity() {
   struct Activity {
     void* callbacks;
@@ -906,6 +910,7 @@ static void* MakeNativeActivity() {
   a->internalDataPath = "dump/internal";
   a->externalDataPath = "dump/external";
   a->sdkVersion = 30;
+  g_activity = a;
   return a;
 }
 
@@ -1497,7 +1502,13 @@ int main(int argc, char** argv) {
         (std::string(kBridge) + "pointerMoved").c_str());
     const uint64_t released = g_image.Lookup(
         (std::string(kBridge) + "pointerReleased").c_str());
-    if (!render) {
+    // Yo-kai Watch 1 has no OGLESRender export: it draws inside the engine's
+    // message handler, driven by OnNativeFunc id 2 each frame, and it gets its
+    // surface from the onNativeWindowCreated callback the engine registered in
+    // ANativeActivity_onCreate. That path is taken when no BGCore render exists.
+    const uint64_t yw1_message = g_image.Lookup(
+        "Java_com_Level5_lxp_lxpNativeFunc_OnNativeFunc");
+    if (!render && !yw1_message) {
       fprintf(stderr, "no OGLESRender to loop on\n");
       return 1;
     }
@@ -1541,6 +1552,35 @@ int main(int argc, char** argv) {
       for (const std::string& spec : peeks) ReportPeek(ctx.image_base, spec);
       return false;
     };
+    if (!render) {
+      // Surface: the engine stored onNativeWindowCreated in slot 7 of the
+      // ANativeActivityCallbacks it was given. Call it once with the activity
+      // and a stand-in window; the port shims answer window queries from SDL.
+      static char window_token[16];
+      auto* cbs = reinterpret_cast<uint64_t*>(
+          *reinterpret_cast<void**>(g_activity));
+      if (cbs && cbs[7]) {
+        uint64_t args[2] = {reinterpret_cast<uint64_t>(g_activity),
+                            reinterpret_cast<uint64_t>(window_token)};
+        printf("\nonNativeWindowCreated at %#llx\n",
+               static_cast<unsigned long long>(cbs[7] - ctx.image_base));
+        arc_call_guest(cbs[7], args, 2);
+      } else {
+        printf("\nno onNativeWindowCreated registered\n");
+      }
+      // Each frame is OnNativeFunc(2, ...): the engine's own draw message.
+      const char* env_limit = getenv("ARC_FRAMES");
+      const long limit = env_limit ? strtol(env_limit, nullptr, 10) : 600;
+      long n = 0;
+      bool ok = true;
+      while (ok && n < limit && window.PumpEvents()) {
+        ok = call(yw1_message, {2, arc_jni_object(), arc_jni_object()});
+        ++n;
+      }
+      printf("\n%ld frames through OnNativeFunc(2)\n", n);
+      return ok ? 0 : 1;
+    }
+
     bool alive = true;
     long frames = 0;
     // A step is taken once. The frame counter only advances when the present

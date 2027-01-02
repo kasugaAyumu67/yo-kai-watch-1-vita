@@ -164,6 +164,19 @@ const Field kFields[] = {
     // Zero already meant "no override"; naming it stops it being
     // reported as missing and records that the value is deliberate.
     {"screenOverride", 'i', nullptr, 0, 0},
+    // Asked for by ANativeActivity_onCreate's startup path (Yo-kai Watch 1
+    // port). Connectivity and battery report "no connection, full battery";
+    // the close-button text and data are non-empty strings, per the rule above.
+    {"connect_init", 'z', nullptr, 0, 0},
+    {"connect_type", 'i', nullptr, 0, 0},
+    {"battery_init", 'z', nullptr, 0, 0},
+    {"battery_reserve", 'i', nullptr, 0, 0},
+    {"battery_max", 'i', nullptr, 100, 0},
+    {"battery_chaging", 'z', nullptr, 0, 0},
+    {"is_use_close_bottom", 'z', nullptr, 0, 0},
+    {"close_bottom_text", 's', "close", 0, 0},
+    {"type", 'i', nullptr, 0, 0},
+    {"data", 's', "{}", 0, 0},
 };
 constexpr size_t kFieldCount = sizeof(kFields) / sizeof(kFields[0]);
 
@@ -1256,6 +1269,17 @@ void Handle(size_t index, Arm64Ctx* c) {
                   arc_jni_owns(which) ? "ours" : "not ours",
                   self ? self : "");
         c->x[0] = AllocateText(self);
+        return;
+      }
+      // getClassLoader and loadClass hand back objects the engine keeps in a
+      // global and reads through later. Answering them with zero left that
+      // global null, and the first worker thread the engine starts
+      // dereferences it (Yo-kai Watch 1 port). A fresh handle is enough; the
+      // calls made on it afterwards answer as any other unknown method does.
+      if (name && (strcmp(name, "getClassLoader") == 0 ||
+                   strcmp(name, "loadClass") == 0)) {
+        NoteCalled(name);
+        c->x[0] = Allocate();
         return;
       }
       // Where the Nimble SDK expects its backend to be. Its C++ half is a
