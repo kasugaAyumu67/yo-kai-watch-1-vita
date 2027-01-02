@@ -28,7 +28,7 @@ jobs:
 
       - name: Self-test del kit (sin APK)
         working-directory: third_party/androidrecomp
-        run: python3 -I tools/selftest.py
+        run: python3 tools/selftest.py
 
       - name: Descargar dump (secreto YW1_DUMP_URL)
         id: dump
