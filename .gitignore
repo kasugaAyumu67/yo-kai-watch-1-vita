@@ -1,0 +1,15 @@
+# Datos del juego: nunca se versionan (el repo debe ser público sin binarios ni assets)
+dump/
+assets/
+*.so
+*.apk
+*.dex
+*.xa
+*.xi
+*.zip
+
+# Salidas de build
+build/
+generated/
+third_party/androidrecomp/build/
+reports/*.zip

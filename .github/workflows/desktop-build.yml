@@ -1,0 +1,58 @@
+name: desktop-build
+
+# Hito 1: compilar el kit androidrecomp en Linux y producir el inventario de
+# imports de libyw1_rom.so. No compila el juego todavía.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ python3-pip unzip
+          python3 -m pip install --break-system-packages capstone pyelftools
+
+      - name: Compilar el kit
+        working-directory: third_party/androidrecomp
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j
+
+      - name: Self-test del kit (sin APK)
+        working-directory: third_party/androidrecomp
+        run: python3 -I tools/selftest.py
+
+      - name: Descargar dump (secreto YW1_DUMP_URL)
+        id: dump
+        env:
+          YW1_DUMP_URL: ${{ secrets.YW1_DUMP_URL }}
+        run: |
+          if [ -n "$YW1_DUMP_URL" ]; then
+            bash scripts/fetch_dump.sh
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::YW1_DUMP_URL no está configurado; se omite el inventario."
+          fi
+
+      - name: Inventario de imports de libyw1_rom.so
+        if: steps.dump.outputs.available == 'true'
+        run: |
+          mkdir -p reports
+          third_party/androidrecomp/build/arc_host \
+            dump/lib/arm64-v8a/libyw1_rom.so | tee reports/imports.txt
+
+      - name: Subir reporte
+        if: steps.dump.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: yw1-import-inventory
+          path: reports/imports.txt
