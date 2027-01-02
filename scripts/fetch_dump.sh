@@ -39,8 +39,13 @@ if [ -n "${YW1_CXX_SO_URL:-}" ]; then
   fetch "$YW1_CXX_SO_URL" dump/lib/arm64-v8a/libc++_shared.so $'\x7fELF' "libc++_shared.so"
 fi
 
+# classes.dex es opcional: el inventario de imports no lo usa, y el contrato JNI
+# ya está registrado en el repo. Si su URL falla (por ejemplo, una página de
+# confirmación de Google Drive), se avisa y el proceso sigue.
 if [ -n "${YW1_DEX_URL:-}" ]; then
-  fetch "$YW1_DEX_URL" dump/classes.dex "dex"$'\n' "classes.dex"
+  if ! ( fetch "$YW1_DEX_URL" dump/classes.dex "dex"$'\n' "classes.dex" ); then
+    echo "::warning::YW1_DEX_URL no entregó classes.dex; se continúa sin él." >&2
+  fi
 fi
 
 echo "Dump listo en dump/"
