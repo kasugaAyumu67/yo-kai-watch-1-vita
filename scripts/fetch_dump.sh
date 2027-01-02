@@ -11,7 +11,19 @@ if [ -z "${YW1_DUMP_URL:-}" ]; then
 fi
 
 mkdir -p dump
+# No imprimimos la URL: es un secreto.
 curl --fail --location --silent --show-error "$YW1_DUMP_URL" -o dump/dump.zip
+
+# Un zip empieza con "PK". Si no, la URL apunta a una página (HTML, login o
+# vista previa) y no a la descarga directa del archivo.
+if [ "$(head -c 2 dump/dump.zip)" != "PK" ]; then
+  echo "YW1_DUMP_URL no entrega un zip directo: $(wc -c < dump/dump.zip) bytes, primeros bytes:" >&2
+  head -c 120 dump/dump.zip | tr -c '[:print:]\n' '.' >&2
+  echo >&2
+  echo "Usa un enlace de descarga directa al .zip (por ejemplo, un asset de release)." >&2
+  exit 2
+fi
+
 unzip -q -o dump/dump.zip -d dump
 rm -f dump/dump.zip
 
