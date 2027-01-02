@@ -331,6 +331,12 @@ struct GuestThreadStart {
   uint64_t arg;
   uint32_t id;
   Thread* slot;
+  // x19..x28 as the creating thread had them. A clone() child starts with
+  // its parent's callee-saved registers, and the engine relies on that: a
+  // worker reads a singleton pointer out of x26 that it never loads itself
+  // (Yo-kai Watch 1 port, bb3b4c). A fresh zeroed context made that pointer
+  // null, and the first dereference faulted.
+  uint64_t regs[10];
 };
 
 #if defined(_WIN32)
@@ -467,6 +473,11 @@ void RunGuestThread(GuestThreadStart* s) {
   memset(&ctx, 0, sizeof(ctx));
   ctx.sp = (reinterpret_cast<uint64_t>(stack) + kGuestThreadStack -
             kGuestThreadHeadroom) & ~15ULL;
+  for (int i = 0; i < 10; ++i) ctx.x[19 + i] = s->regs[i];
+  static const bool trace_regs = getenv("ARC_TRACE_THREADS") != nullptr;
+  if (trace_regs)
+    fprintf(stderr, "[thread] child #%u x26=%llx x25=%llx\n", s->id,
+            (unsigned long long)ctx.x[26], (unsigned long long)ctx.x[25]);
   ctx.x[0] = s->arg;
   GuestThreadBody(s->entry, &ctx, s->id);
   s->slot->result = reinterpret_cast<void*>(ctx.x[0]);
@@ -509,6 +520,39 @@ void TraceCreate(uint64_t start) {
   fputc('\n', stderr);
 }
 
+// The creating thread's callee-saved registers, for the duration of one
+// pthread_create: set by CreateFromGuest, read by Create.
+thread_local uint64_t t_creator_regs[10];
+thread_local bool t_creator_set = false;
+
+int Create(uint64_t* out, const void*, uint64_t start, uint64_t arg);
+
+// pthread_create as a context native, so the guest context is available. The
+// arguments are the ones Create takes; the result goes back in x0.
+void CreateFromGuest(Arm64Ctx* c) {
+  static const bool trace = getenv("ARC_TRACE_THREADS") != nullptr;
+  if (trace)
+    fprintf(stderr, "[thread] creator x19..x28 = %llx %llx %llx %llx %llx %llx %llx %llx %llx %llx\n",
+            (unsigned long long)c->x[19], (unsigned long long)c->x[20],
+            (unsigned long long)c->x[21], (unsigned long long)c->x[22],
+            (unsigned long long)c->x[23], (unsigned long long)c->x[24],
+            (unsigned long long)c->x[25], (unsigned long long)c->x[26],
+            (unsigned long long)c->x[27], (unsigned long long)c->x[28]);
+  for (int i = 0; i < 10; ++i) t_creator_regs[i] = c->x[19 + i];
+  t_creator_set = true;
+  c->x[0] = static_cast<uint64_t>(static_cast<int64_t>(
+      Create(reinterpret_cast<uint64_t*>(c->x[0]), nullptr, c->x[2], c->x[3])));
+  t_creator_set = false;
+}
+
+// Registered at startup so the dispatcher finds it by Create's address, the
+// same address ShimResolve hands the guest for pthread_create.
+const bool kCreateRegistered = [] {
+  arc_register_ctx_native(reinterpret_cast<uint64_t>(&Create),
+                          "pthread_create", &CreateFromGuest);
+  return true;
+}();
+
 int Create(uint64_t* out, const void*, uint64_t start, uint64_t arg) {
   TraceCreate(start);
   if (g_live_threads.load() >= GuestThreadCeiling()) {
@@ -537,7 +581,8 @@ int Create(uint64_t* out, const void*, uint64_t start, uint64_t arg) {
   Thread* t = g_threads.Obtain(&id);
   if (!t) return 11 /* EAGAIN */;
 
-  auto* s = new GuestThreadStart{start, arg, id, t};
+  auto* s = new GuestThreadStart{start, arg, id, t, {}};
+  if (t_creator_set) memcpy(s->regs, t_creator_regs, sizeof s->regs);
 #if defined(_WIN32)
   // STACK_SIZE_PARAM_IS_A_RESERVATION, and it is not optional. Without the
   // flag CreateThread reads its size argument as how much to *commit*, so a
