@@ -882,6 +882,33 @@ void OnInvalidParameter(const wchar_t* expr, const wchar_t* fn,
 }
 #endif
 
+// Entradas "raw:" son funciones C planas (no JNI), como ANativeActivity_onCreate.
+// Los argumentos empiezan en x0. Tokens: act (un ANativeActivity del host),
+// env, obj, o un número.
+static void* MakeNativeActivity() {
+  struct Activity {
+    void* callbacks;
+    void* vm;
+    void* env;
+    void* clazz;
+    const char* internalDataPath;
+    const char* externalDataPath;
+    int32_t sdkVersion;
+    void* instance;
+    void* assetManager;
+    void* obbPath;
+  };
+  Activity* a = static_cast<Activity*>(calloc(1, sizeof(Activity)));
+  a->callbacks = calloc(1, 256);
+  a->env = reinterpret_cast<void*>(arc_jni_env());
+  a->clazz = reinterpret_cast<void*>(arc_jni_object());
+  a->assetManager = reinterpret_cast<void*>(arc_jni_object());
+  a->internalDataPath = "dump/internal";
+  a->externalDataPath = "dump/external";
+  a->sdkVersion = 30;
+  return a;
+}
+
 int main(int argc, char** argv) {
   // Unbuffered: this program runs code that can abort the process, and
   // block-buffered output redirected to a file dies with it -- which turns a
@@ -1331,7 +1358,8 @@ int main(int argc, char** argv) {
   // the top of a frame. False means the symbol is not there, which is a
   // mistake in the command line rather than something the guest did.
   auto run_entry = [&](const EntryStep& step) -> bool {
-    const char* entry = step.name.c_str();
+    const bool raw = strncmp(step.name.c_str(), "raw:", 4) == 0;
+    const char* entry = raw ? step.name.c_str() + 4 : step.name.c_str();
     const char* entry_args = step.args.empty() ? nullptr
                                                : step.args.c_str();
     // A raw offset as well as a name. Plenty of the engine is internal
@@ -1352,13 +1380,28 @@ int main(int argc, char** argv) {
     // the method second. Neither has anything behind it here, but both have to
     // be non-null: the engine dereferences the environment immediately.
     memset(ctx.x, 0, sizeof(ctx.x));
-    ctx.x[0] = arc_jni_env();
-    ctx.x[1] = arc_jni_object();  // the object the method was called on
+    if (raw) {
+      int slot = 0;
+      for (const char* p = entry_args; p && *p && slot < 8;) {
+        const char* comma = strchr(p, ',');
+        const std::string tok(p, comma ? comma - p : strlen(p));
+        if (tok == "act") ctx.x[slot] = reinterpret_cast<uint64_t>(MakeNativeActivity());
+        else if (tok == "env") ctx.x[slot] = arc_jni_env();
+        else if (tok == "obj") ctx.x[slot] = arc_jni_object();
+        else ctx.x[slot] = static_cast<uint64_t>(strtoll(tok.c_str(), nullptr, 0));
+        ++slot;
+        p = comma ? comma + 1 : p + strlen(p);
+      }
+      entry_args = nullptr;  // ya consumidos
+    } else {
+      ctx.x[0] = arc_jni_env();
+      ctx.x[1] = arc_jni_object();  // the object the method was called on
+    }
     // The method's own declared arguments follow those two. Passing nothing is
     // not the same as passing nothing meaningful: an entry point given a zero
     // width and height sets up a zero-sized surface and fails somewhere much
     // later, which reads as a porting bug rather than as a missing argument.
-    if (entry_args) {
+    if (entry_args && !raw) {
       int slot = 2;
       for (const char* p = entry_args; *p && slot < 8;) {
         // `obj` stands for a Java object the host has no real counterpart for

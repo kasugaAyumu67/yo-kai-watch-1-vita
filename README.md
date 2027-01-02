@@ -29,10 +29,17 @@ Este `main` reemplaza el port anterior a PS Vita. Ese trabajo quedó en la rama
       (formas vectoriales) siguen pendientes.
 - [x] Arranque de constructores estáticos: **124 de 124 corren, 0 trapped,
       0 faulted** (`arc_boot --window --gl=3.0 --assets=...`).
-- [ ] Entrada nativa real: la librería exporta `ANativeActivity_onCreate`, que
-      llama a `lxpAndroid_Startup(ANativeActivity*, LXP_ANDROID_STARTUP_DATA*)`.
-      El kit no tiene soporte para `NativeActivity`; hay que armar la struct
-      `ANativeActivity` con sus callbacks, y reconstruir el struct de startup.
+- [x] Entrada nativa: `arc_boot --entry=raw:ANativeActivity_onCreate --args=act,0,0`
+      llama a la entrada real con un `ANativeActivity` armado por el host
+      (`raw:` y `act` se agregaron a `arc_boot`). Llega a `lxpAndroid_Startup`.
+- [ ] Trap al inicializar: el stub de `std::__ndk1::mutex::lock` salta a
+      `libc++_shared.so`, que está mapeada como imagen nativa, no lifteada. Un
+      host x86 no puede ejecutarla. La corrección es lifitear también
+      `libc++_shared.so` (el lifter y `arc_boot` soportan varias imágenes). No se
+      reemplaza por `std::mutex` del host: el layout de libc++ que usa el juego
+      no coincide con el del host.
+- [x] `OnNativeFunc(0|1|2)` vuelve sin JNI tras el arranque; los ids del frame
+      (`Call(2, ...)`) y de permisos (`Call(1, ...)`) ya están identificados.
 - [ ] Frames: el bucle de Java (`lxpNativeActivity$Metronome.doFrame`) manda
       `Call(2, frameTime, refreshRate)` cada frame; los permisos mandan
       `Call(1, ...)`. Los dos van por `OnNativeFunc`, pero el renderer lo crea
