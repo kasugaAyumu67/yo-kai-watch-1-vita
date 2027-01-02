@@ -24,7 +24,21 @@ Este `main` reemplaza el port anterior a PS Vita. Ese trabajo quedó en la rama
       eventos); audio responde "no soportado" (sin sonido); sensores no existen.
 - [ ] Input real (eventos de SDL → AInputQueue) y audio (OpenSLES → SDL_mixer
       o openal-soft).
-- [ ] Build del juego lifteado y primer frame en escritorio.
+- [x] Build del juego lifteado: 35,589 funciones lifteadas en 44 s (182 MB de C),
+      compiladas con `arc_boot`. 7 funciones no lifteron y 38 instrucciones
+      (formas vectoriales) siguen pendientes.
+- [x] Arranque de constructores estáticos: **124 de 124 corren, 0 trapped,
+      0 faulted** (`arc_boot --window --gl=3.0 --assets=...`).
+- [ ] Entrada nativa real: la librería exporta `ANativeActivity_onCreate`, que
+      llama a `lxpAndroid_Startup(ANativeActivity*, LXP_ANDROID_STARTUP_DATA*)`.
+      El kit no tiene soporte para `NativeActivity`; hay que armar la struct
+      `ANativeActivity` con sus callbacks, y reconstruir el struct de startup.
+- [ ] Frames: el bucle de Java (`lxpNativeActivity$Metronome.doFrame`) manda
+      `Call(2, frameTime, refreshRate)` cada frame; los permisos mandan
+      `Call(1, ...)`. Los dos van por `OnNativeFunc`, pero el renderer lo crea
+      la entrada nativa, así que el bucle falla con "no OGLESRender to loop on".
+- [ ] `libyw1_rom.so` como biblioteca compartida (`liblifted.so`) no enlaza: el
+      kit se compila sin `-fPIC`. Solo afecta a la biblioteca; `arc_boot` funciona.
 - [ ] Vita (32 bits): bloqueado por el modelo de punteros de 64 bits del kit.
 
 ## Datos del juego
@@ -66,3 +80,11 @@ python3 -I tools/selftest.py
 scripts/fetch_dump.sh   # requiere YW1_DUMP_URL
 build/arc_host dump/lib/arm64-v8a/libyw1_rom.so
 ```
+
+## Herramientas de análisis del dex (`port/tools/`)
+
+- `find_calls.py classes.dex`: lista los sitios de llamada a `lxpNativeFunc`.
+- `dump_methods.py classes.dex <Clase->metodo>...`: vuelca el bytecode de
+  métodos concretos, con constantes y llamadas.
+
+Ambos usan androguard (`pip install androguard`).

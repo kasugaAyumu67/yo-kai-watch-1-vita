@@ -117,7 +117,7 @@ if(ARC_LIFTED_DIR)
   # The boot attempt: runs the lifted program's static constructors, then an
   # entry point. Links the lifted code directly rather than through the shared
   # library, so a fault lands in this process with a usable stack.
-  add_executable(arc_boot tools/arc_boot.cpp ${ARC_LIFTED_SOURCES})
+  add_executable(arc_boot tools/arc_boot.cpp ${ARC_LIFTED_SOURCES} ${ARC_PORT_SOURCES})
   target_include_directories(arc_boot PRIVATE runtime "${ARC_LIFTED_DIR}")
   target_link_libraries(arc_boot PRIVATE androidrecomp)
   if(MSVC)
