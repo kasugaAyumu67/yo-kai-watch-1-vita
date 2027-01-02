@@ -16,6 +16,7 @@
 // name it last handed out. Returning a temporary's data would be a use-after
 // -free the moment the caller does anything between iterations.
 
+#include <cstdlib>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -211,7 +212,13 @@ const char* ShimAssetRoot() { return g_root.c_str(); }
 uint64_t ShimResolveAsset(const char* name) {
   // Only claimed once a root is set. Left unresolved otherwise, the name shows
   // up on the outstanding-import list, which says what is missing far more
-  // clearly than an asset manager that opens nothing.
+  // clearly than an asset manager that opens nothing. The root may come from
+  // ARC_ASSET_ROOT, read here at resolve time, not at static initialization:
+  // a static initializer in a port runs before g_root is constructed.
+  if (g_root.empty()) {
+    const char* env = std::getenv("ARC_ASSET_ROOT");
+    if (env && *env) g_root = env;
+  }
   if (g_root.empty()) return 0;
   for (const Entry& e : kEntries)
     if (strcmp(e.name, name) == 0) return reinterpret_cast<uint64_t>(e.fn);

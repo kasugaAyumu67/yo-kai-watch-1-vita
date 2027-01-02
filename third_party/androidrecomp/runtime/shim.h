@@ -23,6 +23,10 @@ namespace arc {
 // Host address for an imported symbol, or 0 if nothing here provides it.
 uint64_t ShimResolve(const char* name);
 
+// Port extension point: a port's own resolver is asked after the kit's per-area
+// resolvers and before the explicit table and the host CRT. Returns 0 to pass.
+void ShimSetPortResolver(uint64_t (*resolver)(const char* name));
+
 // How many symbols layer 1 covers, for the coverage report.
 size_t ShimExplicitCount();
 

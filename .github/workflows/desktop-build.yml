@@ -17,13 +17,15 @@ jobs:
       - name: Instalar dependencias
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake g++ python3-pip unzip
+          sudo apt-get install -y cmake g++ python3-pip unzip \
+            libsdl2-dev libgl1-mesa-dri xvfb
           python3 -m pip install --break-system-packages capstone pyelftools
 
-      - name: Compilar el kit
+      - name: Compilar el kit con los shims del port
         working-directory: third_party/androidrecomp
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DARC_PORT_SOURCES=${{ github.workspace }}/port/shims/yw1_android_shims.cpp
           cmake --build build -j
 
       - name: Self-test del kit (sin APK)
@@ -45,11 +47,17 @@ jobs:
             echo "::notice::YW1_ROM_SO_URL no está configurado; se omite el inventario."
           fi
 
-      - name: Inventario de imports de libyw1_rom.so
+      - name: Inventario de imports de libyw1_rom.so (con ventana virtual)
         if: steps.dump.outputs.available == 'true'
+        env:
+          ARC_ASSET_ROOT: ${{ github.workspace }}/dump/assets
         run: |
           mkdir -p reports
-          third_party/androidrecomp/build/arc_host \
+          # Con ventana, los nombres GL se resuelven contra el driver; sin ella
+          # quedan como pendientes falsos. --frames=1 hace que el proceso termine.
+          xvfb-run -a -s "-screen 0 1280x720x24" \
+            third_party/androidrecomp/build/arc_host \
+            --window --gl=3.0 --frames=1 \
             dump/lib/arm64-v8a/libyw1_rom.so | tee reports/imports.txt
 
       - name: Subir reporte

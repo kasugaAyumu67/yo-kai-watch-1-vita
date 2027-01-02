@@ -69,8 +69,11 @@ endif()
 # Standalone triage tool. Ports usually build their own host instead, linking
 # the library above and passing their own contract.
 if(PROJECT_IS_TOP_LEVEL OR NOT DEFINED PROJECT_IS_TOP_LEVEL)
-  add_executable(arc_host tools/arc_host.cpp)
+  # Fuentes del port (shims propios) que se enlazan en arc_host. Ruta absoluta.
+  set(ARC_PORT_SOURCES "" CACHE STRING "port shim sources linked into arc_host")
+  add_executable(arc_host tools/arc_host.cpp ${ARC_PORT_SOURCES})
   target_link_libraries(arc_host PRIVATE androidrecomp)
+  target_include_directories(arc_host PRIVATE runtime)
 endif()
 
 # The lifted program, when one has been generated. Building it here rather than

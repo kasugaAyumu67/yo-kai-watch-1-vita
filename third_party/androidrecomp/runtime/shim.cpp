@@ -531,6 +531,12 @@ uint64_t ShimOverride(const char* name) {
   return 0;
 }
 
+static uint64_t (*g_port_resolver)(const char*) = nullptr;
+
+void ShimSetPortResolver(uint64_t (*resolver)(const char* name)) {
+  g_port_resolver = resolver;
+}
+
 uint64_t ShimResolve(const char* name) {
   // First: anything taking a guest va_list. Several of these also exist as
   // plain forwarders elsewhere in the shim, and forwarding is the wrong answer
@@ -548,6 +554,8 @@ uint64_t ShimResolve(const char* name) {
   if (uint64_t a = ShimResolveAsset(name)) return a;
   if (uint64_t a = ShimResolveFile(name)) return a;
   if (uint64_t a = ShimResolveSys(name)) return a;
+  if (g_port_resolver)
+    if (uint64_t a = g_port_resolver(name)) return a;
 
   for (const Entry& e : kExplicit)
     if (strcmp(e.name, name) == 0) return reinterpret_cast<uint64_t>(e.fn);
