@@ -30,17 +30,19 @@ jobs:
         working-directory: third_party/androidrecomp
         run: python3 tools/selftest.py
 
-      - name: Descargar dump (secreto YW1_DUMP_URL)
+      - name: Descargar archivos del juego (secretos YW1_*_URL)
         id: dump
         env:
-          YW1_DUMP_URL: ${{ secrets.YW1_DUMP_URL }}
+          YW1_ROM_SO_URL: ${{ secrets.YW1_ROM_SO_URL }}
+          YW1_CXX_SO_URL: ${{ secrets.YW1_CXX_SO_URL }}
+          YW1_DEX_URL: ${{ secrets.YW1_DEX_URL }}
         run: |
-          if [ -n "$YW1_DUMP_URL" ]; then
+          if [ -n "$YW1_ROM_SO_URL" ]; then
             bash scripts/fetch_dump.sh
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::YW1_DUMP_URL no está configurado; se omite el inventario."
+            echo "::notice::YW1_ROM_SO_URL no está configurado; se omite el inventario."
           fi
 
       - name: Inventario de imports de libyw1_rom.so

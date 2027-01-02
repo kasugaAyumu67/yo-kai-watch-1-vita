@@ -1,35 +1,46 @@
 #!/usr/bin/env bash
-# Descarga el dump de Yo-kai Watch 1 desde la URL del secreto YW1_DUMP_URL y lo
-# extrae en dump/. El zip debe contener, como mínimo:
-#   lib/arm64-v8a/*.so   (libyw1_rom.so y libc++_shared.so)
-# y opcionalmente classes.dex y assets/.
+# Descarga los archivos del port Android de Yo-kai Watch 1 desde sus secretos de
+# URL y los deja en dump/ con la estructura que espera el workflow:
+#
+#   YW1_ROM_SO_URL  -> dump/lib/arm64-v8a/libyw1_rom.so   (obligatorio)
+#   YW1_CXX_SO_URL  -> dump/lib/arm64-v8a/libc++_shared.so (opcional)
+#   YW1_DEX_URL     -> dump/classes.dex                    (opcional)
+#
+# Cada URL debe ser una descarga directa del archivo. No se imprimen las URLs.
 set -euo pipefail
 
-if [ -z "${YW1_DUMP_URL:-}" ]; then
-  echo "YW1_DUMP_URL no está definido; no hay dump que descargar." >&2
+# fetch <url> <destino> <magia> <etiqueta>
+# La magia es el inicio en bytes esperado: ELF para los .so, "dex\n" para el dex.
+fetch() {
+  local url="$1" dest="$2" magic="$3" label="$4"
+  mkdir -p "$(dirname "$dest")"
+  curl --fail --location --silent --show-error "$url" -o "$dest"
+  local head
+  head="$(head -c "${#magic}" "$dest" | od -An -c | tr -d ' ')"
+  local want
+  want="$(printf '%s' "$magic" | od -An -c | tr -d ' ')"
+  if [ "$head" != "$want" ]; then
+    echo "$label: la URL no entrega el archivo esperado ($(wc -c < "$dest") bytes)." >&2
+    echo "Usa una descarga directa del archivo, no una página que lo contenga." >&2
+    rm -f "$dest"
+    exit 2
+  fi
+  echo "$label listo: $dest"
+}
+
+if [ -z "${YW1_ROM_SO_URL:-}" ]; then
+  echo "YW1_ROM_SO_URL no está definido; no hay librería que analizar." >&2
   exit 1
 fi
 
-mkdir -p dump
-# No imprimimos la URL: es un secreto.
-curl --fail --location --silent --show-error "$YW1_DUMP_URL" -o dump/dump.zip
+fetch "$YW1_ROM_SO_URL" dump/lib/arm64-v8a/libyw1_rom.so $'\x7fELF' "libyw1_rom.so"
 
-# Un zip empieza con "PK". Si no, la URL apunta a una página (HTML, login o
-# vista previa) y no a la descarga directa del archivo.
-if [ "$(head -c 2 dump/dump.zip)" != "PK" ]; then
-  echo "YW1_DUMP_URL no entrega un zip directo: $(wc -c < dump/dump.zip) bytes, primeros bytes:" >&2
-  head -c 120 dump/dump.zip | tr -c '[:print:]\n' '.' >&2
-  echo >&2
-  echo "Usa un enlace de descarga directa al .zip (por ejemplo, un asset de release)." >&2
-  exit 2
+if [ -n "${YW1_CXX_SO_URL:-}" ]; then
+  fetch "$YW1_CXX_SO_URL" dump/lib/arm64-v8a/libc++_shared.so $'\x7fELF' "libc++_shared.so"
 fi
 
-unzip -q -o dump/dump.zip -d dump
-rm -f dump/dump.zip
-
-if [ ! -f dump/lib/arm64-v8a/libyw1_rom.so ]; then
-  echo "El dump no contiene lib/arm64-v8a/libyw1_rom.so" >&2
-  find dump -maxdepth 3 | head -50 >&2
-  exit 1
+if [ -n "${YW1_DEX_URL:-}" ]; then
+  fetch "$YW1_DEX_URL" dump/classes.dex "dex"$'\n' "classes.dex"
 fi
+
 echo "Dump listo en dump/"
